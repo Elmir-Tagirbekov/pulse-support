@@ -26,3 +26,15 @@ class ConversationHistoryResponse(BaseModel):
     conversation_id: str
     messages: list[MessageResponse]
     total_messages: int
+
+
+class ConversationSummaryResponse(BaseModel):
+    id: str
+    created_at: str
+    updated_at: str
+    total_messages: int
+
+
+class ConversationListResponse(BaseModel):
+    conversations: list[ConversationSummaryResponse]
+    total: int
