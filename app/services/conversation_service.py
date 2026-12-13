@@ -6,6 +6,9 @@ class ConversationService:
     def __init__(self):
         self.conversations: Dict[str, List[dict]] = {}
 
+    def conversation_exists(self, conversation_id: str) -> bool:
+        return conversation_id in self.conversations
+
     def get_history(self, conversation_id: str) -> List[dict]:
         return self.conversations.get(conversation_id, [])
 

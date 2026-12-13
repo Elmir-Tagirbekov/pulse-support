@@ -15,3 +15,14 @@ class ChatResponse(BaseModel):
     answer: str
     status: str
     conversation_id: str
+
+
+class MessageResponse(BaseModel):
+    role: str
+    content: str
+
+
+class ConversationHistoryResponse(BaseModel):
+    conversation_id: str
+    messages: list[MessageResponse]
+    total_messages: int

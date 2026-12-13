@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.api import chat
 from app.services.ai_service import AIServiceError
+from app.services.conversation_service import conversation_service
 
 client = TestClient(app)
 
@@ -56,3 +57,48 @@ def test_chat_validation():
     )
 
     assert response.status_code == 422
+
+
+def test_get_conversation_history():
+
+    conversation_service.conversations.clear()
+
+    conversation_id = "test-history"
+
+    conversation_service.add_message(
+        conversation_id,
+        "user",
+        "Hello"
+    )
+
+    conversation_service.add_message(
+        conversation_id,
+        "assistant",
+        "Hello! How can I help?"
+    )
+
+    response = client.get(
+        f"/chat/{conversation_id}/history"
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["conversation_id"] == conversation_id
+    assert data["total_messages"] == 2
+    assert data["messages"][0]["role"] == "user"
+    assert data["messages"][0]["content"] == "Hello"
+    assert data["messages"][1]["role"] == "assistant"
+
+
+def test_get_nonexistent_conversation_history():
+
+    conversation_service.conversations.clear()
+
+    response = client.get(
+        "/chat/nonexistent/history"
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Conversation not found"
