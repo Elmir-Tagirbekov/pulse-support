@@ -13,6 +13,18 @@ class ConversationService:
     def _get_connection(self):
         return sqlite3.connect(self.db_path)
 
+    def check_database_connection(self) -> bool:
+
+        try:
+            with self._get_connection() as connection:
+
+                connection.execute("SELECT 1")
+
+            return True
+
+        except sqlite3.Error:
+            return False
+
     def _initialize_database(self):
 
         Path(self.db_path).parent.mkdir(

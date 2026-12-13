@@ -1,7 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, status
 
 from app.api.chat import router as chat_router
 from app.api.conversations import router as conversations_router
+from app.services.conversation_service import conversation_service
 
 
 app = FastAPI(
@@ -25,6 +26,19 @@ def root():
 
 @app.get("/health")
 def health_check():
+
+    database_status = conversation_service.check_database_connection()
+
+    if not database_status:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "status": "unhealthy",
+                "database": "disconnected"
+            }
+        )
+
     return {
-        "status": "healthy"
+        "status": "healthy",
+        "database": "connected"
     }
