@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.api import chat
 from app.services.ai_service import AIServiceError
-from app.services.conversation_service import conversation_service
+from app.services.conversation_service import ConversationService
 
 client = TestClient(app)
 
@@ -59,19 +59,27 @@ def test_chat_validation():
     assert response.status_code == 422
 
 
-def test_get_conversation_history():
+def test_get_conversation_history(monkeypatch, tmp_path):
 
-    conversation_service.conversations.clear()
+    service = ConversationService(
+        str(tmp_path / "api.db")
+    )
+
+    monkeypatch.setattr(
+        chat,
+        "conversation_service",
+        service
+    )
 
     conversation_id = "test-history"
 
-    conversation_service.add_message(
+    service.add_message(
         conversation_id,
         "user",
         "Hello"
     )
 
-    conversation_service.add_message(
+    service.add_message(
         conversation_id,
         "assistant",
         "Hello! How can I help?"
@@ -92,9 +100,17 @@ def test_get_conversation_history():
     assert data["messages"][1]["role"] == "assistant"
 
 
-def test_get_nonexistent_conversation_history():
+def test_get_nonexistent_conversation_history(monkeypatch, tmp_path):
 
-    conversation_service.conversations.clear()
+    service = ConversationService(
+        str(tmp_path / "api.db")
+    )
+
+    monkeypatch.setattr(
+        chat,
+        "conversation_service",
+        service
+    )
 
     response = client.get(
         "/chat/nonexistent/history"

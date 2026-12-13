@@ -1,7 +1,12 @@
 .venv/
-_pycache_/
+__pycache__/
 *.py[cod]
 .env
 .env.*
 !.env.example
 .pytest_cache/
+
+# SQLite databases
+*.db
+*.db-shm
+*.db-wal
