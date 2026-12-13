@@ -5,46 +5,135 @@ class ChatRequest(BaseModel):
     message: str = Field(
         min_length=1,
         max_length=2000,
-        description="User message"
+        description="Message sent by the user to the AI support agent.",
+        examples=["Hello! I need help with my order."]
     )
 
-    conversation_id: str | None = None
+    conversation_id: str | None = Field(
+        default=None,
+        description=(
+            "Unique conversation identifier. "
+            "Provide an existing ID to continue a conversation. "
+            "Leave empty to create a new conversation."
+        ),
+        examples=["123e4567-e89b-12d3-a456-426614174000"]
+    )
+
+    model_config = {
+        "json_schema_extra": {
+            "examples": [
+                {
+                    "message": "Hello! I need help with my order.",
+                    "conversation_id": None
+                }
+            ]
+        }
+    }
 
 
 class ChatResponse(BaseModel):
-    answer: str
-    status: str
-    conversation_id: str
+    answer: str = Field(
+        description="AI-generated response."
+    )
+
+    status: str = Field(
+        description="Status of the request."
+    )
+
+    conversation_id: str = Field(
+        description="Unique identifier of the conversation."
+    )
+
+    model_config = {
+        "json_schema_extra": {
+            "examples": [
+                {
+                    "answer": "Hello! How can I help you today?",
+                    "status": "success",
+                    "conversation_id": "123e4567-e89b-12d3-a456-426614174000"
+                }
+            ]
+        }
+    }
 
 
 class MessageResponse(BaseModel):
-    role: str
-    content: str
+    role: str = Field(
+        description="Message sender role: user or assistant."
+    )
+
+    content: str = Field(
+        description="Text content of the message."
+    )
 
 
 class ConversationHistoryResponse(BaseModel):
-    conversation_id: str
-    messages: list[MessageResponse]
-    total_messages: int
+    conversation_id: str = Field(
+        description="Unique identifier of the conversation."
+    )
+
+    messages: list[MessageResponse] = Field(
+        description="Messages stored in the conversation."
+    )
+
+    total_messages: int = Field(
+        description="Total number of messages in the conversation."
+    )
 
 
 class ConversationDetailResponse(BaseModel):
-    id: str
-    created_at: str
-    updated_at: str
-    messages: list[MessageResponse]
-    total_messages: int
+    id: str = Field(
+        description="Unique conversation identifier."
+    )
+
+    created_at: str = Field(
+        description="Date and time when the conversation was created."
+    )
+
+    updated_at: str = Field(
+        description="Date and time when the conversation was last updated."
+    )
+
+    messages: list[MessageResponse] = Field(
+        description="Complete conversation message history."
+    )
+
+    total_messages: int = Field(
+        description="Total number of messages."
+    )
 
 
 class ConversationSummaryResponse(BaseModel):
-    id: str
-    created_at: str
-    updated_at: str
-    total_messages: int
+    id: str = Field(
+        description="Unique conversation identifier."
+    )
+
+    created_at: str = Field(
+        description="Date and time when the conversation was created."
+    )
+
+    updated_at: str = Field(
+        description="Date and time when the conversation was last updated."
+    )
+
+    total_messages: int = Field(
+        description="Total number of messages in the conversation."
+    )
 
 
 class ConversationListResponse(BaseModel):
-    conversations: list[ConversationSummaryResponse]
-    total: int
-    limit: int
-    offset: int
+    conversations: list[ConversationSummaryResponse] = Field(
+        description="List of conversation summaries."
+    )
+
+    total: int = Field(
+        description="Total number of conversations in the database."
+    )
+
+    limit: int = Field(
+        description="Maximum number of conversations returned."
+    )
+
+    offset: int = Field(
+        description="Number of conversations skipped."
+    )

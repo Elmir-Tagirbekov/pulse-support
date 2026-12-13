@@ -20,7 +20,52 @@ from app.services.conversation_service import conversation_service
 router = APIRouter()
 
 
-@router.post("/chat", response_model=ChatResponse)
+@router.post(
+    "/chat",
+    response_model=ChatResponse,
+    tags=["Chat"],
+    summary="Send a message to the AI support agent",
+    description="""
+Send a message to the AI-powered customer support agent.
+
+A new conversation is automatically created if no `conversation_id`
+is provided.
+
+If an existing `conversation_id` is provided, the AI agent
+continues the conversation using its stored history.
+
+The response includes the AI-generated answer and conversation ID.
+""",
+    responses={
+        200: {
+            "description": "AI response generated successfully.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "answer": "Hello! How can I help you today?",
+                        "status": "success",
+                        "conversation_id": "123e4567-e89b-12d3-a456-426614174000"
+                    }
+                }
+            }
+        },
+        429: {
+            "description": "Gemini API rate limit exceeded."
+        },
+        502: {
+            "description": "Gemini API request or authentication failed."
+        },
+        503: {
+            "description": "AI service is unavailable or not configured."
+        },
+        500: {
+            "description": "Unexpected internal AI service error."
+        },
+        422: {
+            "description": "Request validation failed."
+        }
+    }
+)
 def chat(request: ChatRequest):
 
     conversation_id = request.conversation_id or str(uuid4())
@@ -46,7 +91,42 @@ def chat(request: ChatRequest):
 
 @router.get(
     "/chat/{conversation_id}/history",
-    response_model=ConversationHistoryResponse
+    response_model=ConversationHistoryResponse,
+    tags=["Chat"],
+    summary="Get conversation message history",
+    description="""
+Retrieve all messages belonging to a specific conversation.
+
+Messages are returned in chronological order.
+
+Returns HTTP 404 if the conversation does not exist.
+""",
+    responses={
+        200: {
+            "description": "Conversation history retrieved successfully.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "conversation_id": "123e4567-e89b-12d3-a456-426614174000",
+                        "messages": [
+                            {
+                                "role": "user",
+                                "content": "Where is my order?"
+                            },
+                            {
+                                "role": "assistant",
+                                "content": "I can help you check your order."
+                            }
+                        ],
+                        "total_messages": 2
+                    }
+                }
+            }
+        },
+        404: {
+            "description": "Conversation not found."
+        }
+    }
 )
 def get_conversation_history(conversation_id: str):
 

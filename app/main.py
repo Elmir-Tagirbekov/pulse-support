@@ -25,10 +25,57 @@ async def lifespan(app: FastAPI):
     logger.info("Pulse Support API stopped.")
 
 
+tags_metadata = [
+    {
+        "name": "Chat",
+        "description": (
+            "AI-powered customer support endpoints. "
+            "Send messages and retrieve conversation history."
+        )
+    },
+    {
+        "name": "Conversations",
+        "description": (
+            "Manage customer conversations. "
+            "Retrieve, inspect, and delete conversations."
+        )
+    },
+    {
+        "name": "System",
+        "description": (
+            "System endpoints for checking API availability "
+            "and database connectivity."
+        )
+    }
+]
+
+
 app = FastAPI(
     title="Pulse Support API",
-    description="AI-powered Customer Support Platform",
+    description="""
+# Pulse Support API
+
+An AI-powered customer support backend built with FastAPI.
+
+## Features
+
+- AI-powered customer support using Google Gemini.
+- Conversation history and SQLite persistence.
+- Conversation management and pagination.
+- Request tracking with unique Request IDs.
+- Application logging and error handling.
+- Database health monitoring.
+
+## API Categories
+
+- **Chat:** Send messages and retrieve chat history.
+- **Conversations:** Manage stored conversations.
+- **System:** Check API and database health.
+
+All responses use JSON unless the endpoint returns an empty response.
+""",
     version="0.1.0",
+    openapi_tags=tags_metadata,
     lifespan=lifespan
 )
 
@@ -39,7 +86,12 @@ app.include_router(chat_router)
 app.include_router(conversations_router)
 
 
-@app.get("/")
+@app.get(
+    "/",
+    tags=["System"],
+    summary="API welcome message",
+    description="Returns a welcome message and the current API status."
+)
 def root():
 
     logger.info("Root endpoint accessed.")
@@ -50,7 +102,23 @@ def root():
     }
 
 
-@app.get("/health")
+@app.get(
+    "/health",
+    tags=["System"],
+    summary="Check API health",
+    description=(
+        "Checks whether the API is running "
+        "and the SQLite database is accessible."
+    ),
+    responses={
+        200: {
+            "description": "API and database are healthy."
+        },
+        503: {
+            "description": "Database is unavailable."
+        }
+    }
+)
 def health_check():
 
     database_status = conversation_service.check_database_connection()
