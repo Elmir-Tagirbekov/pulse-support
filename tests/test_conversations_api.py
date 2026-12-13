@@ -153,3 +153,75 @@ def test_get_conversations_limit_too_large():
     response = client.get("/conversations?limit=101")
 
     assert response.status_code == 422
+
+
+def test_get_conversation_by_id(monkeypatch, tmp_path):
+
+    service = ConversationService(
+        str(tmp_path / "conversation_detail.db")
+    )
+
+    monkeypatch.setattr(
+        conversations,
+        "conversation_service",
+        service
+    )
+
+    service.add_message(
+        "conversation-1",
+        "user",
+        "Hello"
+    )
+
+    service.add_message(
+        "conversation-1",
+        "assistant",
+        "Hello! How can I help?"
+    )
+
+    response = client.get("/conversations/conversation-1")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["id"] == "conversation-1"
+    assert data["total_messages"] == 2
+
+    assert len(data["messages"]) == 2
+
+    assert data["messages"][0] == {
+        "role": "user",
+        "content": "Hello"
+    }
+
+    assert data["messages"][1] == {
+        "role": "assistant",
+        "content": "Hello! How can I help?"
+    }
+
+    assert data["created_at"]
+    assert data["updated_at"]
+
+
+def test_get_nonexistent_conversation(monkeypatch, tmp_path):
+
+    service = ConversationService(
+        str(tmp_path / "nonexistent.db")
+    )
+
+    monkeypatch.setattr(
+        conversations,
+        "conversation_service",
+        service
+    )
+
+    response = client.get(
+        "/conversations/non-existent-conversation"
+    )
+
+    assert response.status_code == 404
+
+    assert response.json() == {
+        "detail": "Conversation not found"
+    }

@@ -104,6 +104,46 @@ class ConversationService:
             for row in rows
         ]
 
+    def get_conversation(self, conversation_id: str) -> dict | None:
+
+        with self._get_connection() as connection:
+
+            conversation = connection.execute(
+                """
+                SELECT id, created_at, updated_at
+                FROM conversations
+                WHERE id = ?
+                """,
+                (conversation_id,)
+            ).fetchone()
+
+            if conversation is None:
+                return None
+
+            messages = connection.execute(
+                """
+                SELECT role, content
+                FROM messages
+                WHERE conversation_id = ?
+                ORDER BY id
+                """,
+                (conversation_id,)
+            ).fetchall()
+
+        return {
+            "id": conversation[0],
+            "created_at": conversation[1],
+            "updated_at": conversation[2],
+            "messages": [
+                {
+                    "role": message[0],
+                    "content": message[1]
+                }
+                for message in messages
+            ],
+            "total_messages": len(messages)
+        }
+
     def get_conversations(
         self,
         limit: int = 10,

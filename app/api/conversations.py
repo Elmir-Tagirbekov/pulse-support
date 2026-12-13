@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, HTTPException
 
 from app.schemas.chat import (
     ConversationListResponse,
-    ConversationSummaryResponse
+    ConversationSummaryResponse,
+    ConversationDetailResponse
 )
 
 from app.services.conversation_service import conversation_service
@@ -36,3 +37,22 @@ def get_conversations(
         limit=limit,
         offset=offset
     )
+
+
+@router.get(
+    "/conversations/{conversation_id}",
+    response_model=ConversationDetailResponse
+)
+def get_conversation(conversation_id: str):
+
+    conversation = conversation_service.get_conversation(
+        conversation_id
+    )
+
+    if conversation is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Conversation not found"
+        )
+
+    return ConversationDetailResponse(**conversation)
