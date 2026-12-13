@@ -5,7 +5,10 @@ from app.services.conversation_service import conversation_service
 
 
 class AIServiceError(Exception):
-    pass
+
+    def __init__(self, message: str, status_code: int = 503):
+        super().__init__(message)
+        self.status_code = status_code
 
 
 def generate_response(message: str, conversation_id: str) -> str:
@@ -22,7 +25,8 @@ def generate_response(message: str, conversation_id: str) -> str:
 
         if not answer:
             raise AIServiceError(
-                "AI service returned an empty response."
+                "AI service returned an empty response.",
+                status_code=502
             )
 
         conversation_service.add_message(
@@ -35,28 +39,42 @@ def generate_response(message: str, conversation_id: str) -> str:
 
         return answer
 
+    except AIServiceError:
+        raise
+
     except errors.APIError as error:
 
         if error.code == 429:
             raise AIServiceError(
-                "Gemini API rate limit exceeded."
+                "Gemini API rate limit exceeded.",
+                status_code=429
             )
 
         if error.code in (401, 403):
             raise AIServiceError(
-                "Gemini API authentication failed."
+                "Gemini API authentication failed.",
+                status_code=502
             )
 
-        if error.code >= 500:
+        if isinstance(error.code, int) and error.code >= 500:
             raise AIServiceError(
-                "Gemini service is temporarily unavailable."
+                "Gemini service is temporarily unavailable.",
+                status_code=503
             )
 
         raise AIServiceError(
-            "Gemini API request failed."
+            "Gemini API request failed.",
+            status_code=502
         )
 
     except ValueError:
         raise AIServiceError(
-            "Gemini service is not configured."
+            "Gemini service is not configured.",
+            status_code=503
+        )
+
+    except Exception:
+        raise AIServiceError(
+            "An unexpected error occurred in the AI service.",
+            status_code=500
         )

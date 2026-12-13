@@ -1,9 +1,12 @@
+import pytest
+
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.api import chat
 from app.services.ai_service import AIServiceError
 from app.services.conversation_service import ConversationService
+
 
 client = TestClient(app)
 
@@ -47,6 +50,36 @@ def test_chat_error(monkeypatch):
     )
 
     assert response.status_code == 503
+
+
+@pytest.mark.parametrize(
+    "status_code",
+    [429, 502, 503, 500]
+)
+def test_chat_returns_ai_service_error_status(
+    monkeypatch,
+    status_code
+):
+
+    def fake_error(message, conversation_id):
+        raise AIServiceError(
+            "AI service error",
+            status_code=status_code
+        )
+
+    monkeypatch.setattr(
+        chat,
+        "generate_response",
+        fake_error
+    )
+
+    response = client.post(
+        "/chat",
+        json={"message": "Hello"}
+    )
+
+    assert response.status_code == status_code
+    assert response.json()["detail"] == "AI service error"
 
 
 def test_chat_validation():

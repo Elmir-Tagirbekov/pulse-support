@@ -39,7 +39,7 @@ def chat(request: ChatRequest):
 
     except AIServiceError as error:
         raise HTTPException(
-            status_code=503,
+            status_code=error.status_code,
             detail=str(error)
         )
 

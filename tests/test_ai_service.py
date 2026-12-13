@@ -1,3 +1,5 @@
+import pytest
+
 from app.services import ai_service
 from app.services.conversation_service import ConversationService
 
@@ -57,3 +59,96 @@ def test_generate_response(monkeypatch, tmp_path):
     assert history[1]["content"] == response
     assert history[2]["content"] == second_message
     assert history[3]["content"] == second_response
+
+
+def test_generate_response_empty_answer(monkeypatch, tmp_path):
+
+    class FakeAgent:
+
+        def get_response(self, message, history=None):
+            return ""
+
+    monkeypatch.setattr(
+        ai_service,
+        "SupportAgent",
+        FakeAgent
+    )
+
+    monkeypatch.setattr(
+        ai_service,
+        "conversation_service",
+        ConversationService(str(tmp_path / "empty.db"))
+    )
+
+    with pytest.raises(ai_service.AIServiceError) as error:
+
+        ai_service.generate_response(
+            "Hello",
+            "test-conversation"
+        )
+
+    assert error.value.status_code == 502
+    assert str(error.value) == "AI service returned an empty response."
+
+
+def test_generate_response_configuration_error(monkeypatch, tmp_path):
+
+    class FakeAgent:
+
+        def get_response(self, message, history=None):
+            raise ValueError("Configuration error")
+
+    monkeypatch.setattr(
+        ai_service,
+        "SupportAgent",
+        FakeAgent
+    )
+
+    monkeypatch.setattr(
+        ai_service,
+        "conversation_service",
+        ConversationService(str(tmp_path / "config.db"))
+    )
+
+    with pytest.raises(ai_service.AIServiceError) as error:
+
+        ai_service.generate_response(
+            "Hello",
+            "test-conversation"
+        )
+
+    assert error.value.status_code == 503
+    assert str(error.value) == "Gemini service is not configured."
+
+
+def test_generate_response_unexpected_error(monkeypatch, tmp_path):
+
+    class FakeAgent:
+
+        def get_response(self, message, history=None):
+            raise RuntimeError("Unexpected error")
+
+    monkeypatch.setattr(
+        ai_service,
+        "SupportAgent",
+        FakeAgent
+    )
+
+    monkeypatch.setattr(
+        ai_service,
+        "conversation_service",
+        ConversationService(str(tmp_path / "unexpected.db"))
+    )
+
+    with pytest.raises(ai_service.AIServiceError) as error:
+
+        ai_service.generate_response(
+            "Hello",
+            "test-conversation"
+        )
+
+    assert error.value.status_code == 500
+
+    assert str(error.value) == (
+        "An unexpected error occurred in the AI service."
+    )
