@@ -8,7 +8,10 @@ class ChatRequest(BaseModel):
         description="User message"
     )
 
+    conversation_id: str | None = None
+
 
 class ChatResponse(BaseModel):
     answer: str
     status: str
+    conversation_id: str
