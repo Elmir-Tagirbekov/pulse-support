@@ -20,18 +20,12 @@ def test_get_conversations(monkeypatch, tmp_path):
         service
     )
 
-    service.add_message(
-        "conversation-1",
-        "user",
-        "Hello"
-    )
-
+    service.add_message("conversation-1", "user", "Hello")
     service.add_message(
         "conversation-1",
         "assistant",
         "Hello! How can I help?"
     )
-
     service.add_message(
         "conversation-2",
         "user",
@@ -167,12 +161,7 @@ def test_get_conversation_by_id(monkeypatch, tmp_path):
         service
     )
 
-    service.add_message(
-        "conversation-1",
-        "user",
-        "Hello"
-    )
-
+    service.add_message("conversation-1", "user", "Hello")
     service.add_message(
         "conversation-1",
         "assistant",
@@ -187,7 +176,6 @@ def test_get_conversation_by_id(monkeypatch, tmp_path):
 
     assert data["id"] == "conversation-1"
     assert data["total_messages"] == 2
-
     assert len(data["messages"]) == 2
 
     assert data["messages"][0] == {
@@ -217,6 +205,71 @@ def test_get_nonexistent_conversation(monkeypatch, tmp_path):
     )
 
     response = client.get(
+        "/conversations/non-existent-conversation"
+    )
+
+    assert response.status_code == 404
+
+    assert response.json() == {
+        "detail": "Conversation not found"
+    }
+
+
+def test_delete_conversation(monkeypatch, tmp_path):
+
+    service = ConversationService(
+        str(tmp_path / "delete.db")
+    )
+
+    monkeypatch.setattr(
+        conversations,
+        "conversation_service",
+        service
+    )
+
+    service.add_message(
+        "conversation-to-delete",
+        "user",
+        "Hello"
+    )
+
+    service.add_message(
+        "conversation-to-delete",
+        "assistant",
+        "Hello! How can I help?"
+    )
+
+    response = client.delete(
+        "/conversations/conversation-to-delete"
+    )
+
+    assert response.status_code == 204
+    assert response.content == b""
+
+    assert service.get_conversation(
+        "conversation-to-delete"
+    ) is None
+
+    assert service.get_history(
+        "conversation-to-delete"
+    ) == []
+
+    assert service.get_conversations_count() == 0
+
+
+def test_delete_nonexistent_conversation(monkeypatch, tmp_path):
+
+    service = ConversationService(
+        str(tmp_path / "delete_nonexistent.db")
+    )
+
+    monkeypatch.setattr(
+        conversations,
+        "conversation_service",
+        service
+    )
+
+    response = client.delete(
         "/conversations/non-existent-conversation"
     )
 

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Query, HTTPException
+from fastapi import APIRouter, Query, HTTPException, Response, status
 
 from app.schemas.chat import (
     ConversationListResponse,
@@ -56,3 +56,22 @@ def get_conversation(conversation_id: str):
         )
 
     return ConversationDetailResponse(**conversation)
+
+
+@router.delete(
+    "/conversations/{conversation_id}",
+    status_code=status.HTTP_204_NO_CONTENT
+)
+def delete_conversation(conversation_id: str):
+
+    deleted = conversation_service.delete_conversation(
+        conversation_id
+    )
+
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail="Conversation not found"
+        )
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

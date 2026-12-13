@@ -189,6 +189,41 @@ class ConversationService:
 
         return result[0]
 
+    def delete_conversation(self, conversation_id: str) -> bool:
+
+        with self._get_connection() as connection:
+
+            result = connection.execute(
+                """
+                SELECT 1
+                FROM conversations
+                WHERE id = ?
+                LIMIT 1
+                """,
+                (conversation_id,)
+            ).fetchone()
+
+            if result is None:
+                return False
+
+            connection.execute(
+                """
+                DELETE FROM messages
+                WHERE conversation_id = ?
+                """,
+                (conversation_id,)
+            )
+
+            connection.execute(
+                """
+                DELETE FROM conversations
+                WHERE id = ?
+                """,
+                (conversation_id,)
+            )
+
+        return True
+
     def add_message(
         self,
         conversation_id: str,
