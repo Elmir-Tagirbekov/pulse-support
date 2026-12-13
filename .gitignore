@@ -1,12 +1,26 @@
-.venv/
+# Python
 __pycache__/
 *.py[cod]
+
+# Virtual environment
+.venv/
+
+# Environment variables
 .env
 .env.*
 !.env.example
+
+# Testing
 .pytest_cache/
 
 # SQLite databases
 *.db
 *.db-shm
 *.db-wal
+
+# Logs
+logs/
+*.log
+
+# Backups
+*.bundle
