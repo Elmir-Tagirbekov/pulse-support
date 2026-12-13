@@ -104,11 +104,16 @@ class ConversationService:
             for row in rows
         ]
 
-    def get_conversations(self) -> list[dict]:
+    def get_conversations(
+        self,
+        limit: int = 10,
+        offset: int = 0
+    ) -> list[dict]:
 
         with self._get_connection() as connection:
 
-            rows = connection.execute("""
+            rows = connection.execute(
+                """
                 SELECT
                     conversations.id,
                     conversations.created_at,
@@ -118,8 +123,11 @@ class ConversationService:
                 LEFT JOIN messages
                     ON conversations.id = messages.conversation_id
                 GROUP BY conversations.id
-                ORDER BY conversations.updated_at DESC
-            """).fetchall()
+                ORDER BY conversations.updated_at DESC, conversations.id DESC
+                LIMIT ? OFFSET ?
+                """,
+                (limit, offset)
+            ).fetchall()
 
         return [
             {
@@ -130,6 +138,16 @@ class ConversationService:
             }
             for row in rows
         ]
+
+    def get_conversations_count(self) -> int:
+
+        with self._get_connection() as connection:
+
+            result = connection.execute(
+                "SELECT COUNT(*) FROM conversations"
+            ).fetchone()
+
+        return result[0]
 
     def add_message(
         self,

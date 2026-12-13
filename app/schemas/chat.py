@@ -38,3 +38,5 @@ class ConversationSummaryResponse(BaseModel):
 class ConversationListResponse(BaseModel):
     conversations: list[ConversationSummaryResponse]
     total: int
+    limit: int
+    offset: int

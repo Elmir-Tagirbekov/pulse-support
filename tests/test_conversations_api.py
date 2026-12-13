@@ -45,6 +45,8 @@ def test_get_conversations(monkeypatch, tmp_path):
     data = response.json()
 
     assert data["total"] == 2
+    assert data["limit"] == 10
+    assert data["offset"] == 0
     assert len(data["conversations"]) == 2
 
     first_conversation = data["conversations"][0]
@@ -75,7 +77,79 @@ def test_get_empty_conversations(monkeypatch, tmp_path):
     response = client.get("/conversations")
 
     assert response.status_code == 200
+
     assert response.json() == {
         "conversations": [],
-        "total": 0
+        "total": 0,
+        "limit": 10,
+        "offset": 0
     }
+
+
+def test_get_conversations_with_pagination(monkeypatch, tmp_path):
+
+    service = ConversationService(
+        str(tmp_path / "pagination.db")
+    )
+
+    monkeypatch.setattr(
+        conversations,
+        "conversation_service",
+        service
+    )
+
+    service.add_message("conversation-1", "user", "Hello 1")
+    service.add_message("conversation-2", "user", "Hello 2")
+    service.add_message("conversation-3", "user", "Hello 3")
+
+    first_response = client.get(
+        "/conversations?limit=1&offset=0"
+    )
+
+    second_response = client.get(
+        "/conversations?limit=1&offset=1"
+    )
+
+    assert first_response.status_code == 200
+    assert second_response.status_code == 200
+
+    first_data = first_response.json()
+    second_data = second_response.json()
+
+    assert first_data["total"] == 3
+    assert second_data["total"] == 3
+
+    assert first_data["limit"] == 1
+    assert second_data["limit"] == 1
+
+    assert first_data["offset"] == 0
+    assert second_data["offset"] == 1
+
+    assert len(first_data["conversations"]) == 1
+    assert len(second_data["conversations"]) == 1
+
+    assert (
+        first_data["conversations"][0]["id"]
+        != second_data["conversations"][0]["id"]
+    )
+
+
+def test_get_conversations_invalid_limit():
+
+    response = client.get("/conversations?limit=0")
+
+    assert response.status_code == 422
+
+
+def test_get_conversations_invalid_offset():
+
+    response = client.get("/conversations?offset=-1")
+
+    assert response.status_code == 422
+
+
+def test_get_conversations_limit_too_large():
+
+    response = client.get("/conversations?limit=101")
+
+    assert response.status_code == 422
