@@ -11,10 +11,17 @@ class AIServiceError(Exception):
         self.status_code = status_code
 
 
-def generate_response(message: str, conversation_id: str) -> str:
+def generate_response(
+    message: str,
+    conversation_id: str,
+    user_id: str
+) -> str:
 
     try:
-        history = conversation_service.get_history(conversation_id)
+        history = conversation_service.get_history(
+            conversation_id,
+            user_id
+        )
 
         agent = SupportAgent()
 
@@ -30,17 +37,29 @@ def generate_response(message: str, conversation_id: str) -> str:
             )
 
         conversation_service.add_message(
-            conversation_id, "user", message
+            conversation_id,
+            user_id,
+            "user",
+            message
         )
 
         conversation_service.add_message(
-            conversation_id, "assistant", answer
+            conversation_id,
+            user_id,
+            "assistant",
+            answer
         )
 
         return answer
 
     except AIServiceError:
         raise
+
+    except PermissionError:
+        raise AIServiceError(
+            "Conversation not found.",
+            status_code=404
+        )
 
     except errors.APIError as error:
 

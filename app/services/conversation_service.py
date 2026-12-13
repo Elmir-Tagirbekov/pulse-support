@@ -11,13 +11,16 @@ class ConversationService:
         self._initialize_database()
 
     def _get_connection(self):
-        return sqlite3.connect(self.db_path)
+
+        connection = sqlite3.connect(self.db_path)
+        connection.execute("PRAGMA foreign_keys = ON")
+
+        return connection
 
     def check_database_connection(self) -> bool:
 
         try:
             with self._get_connection() as connection:
-
                 connection.execute("SELECT 1")
 
             return True
@@ -35,12 +38,37 @@ class ConversationService:
         with self._get_connection() as connection:
 
             connection.execute("""
+                CREATE TABLE IF NOT EXISTS users (
+                    id TEXT PRIMARY KEY,
+                    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    password_hash TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+            """)
+
+            connection.execute("""
                 CREATE TABLE IF NOT EXISTS conversations (
                     id TEXT PRIMARY KEY,
+                    user_id TEXT REFERENCES users(id),
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
             """)
+
+            columns = connection.execute(
+                "PRAGMA table_info(conversations)"
+            ).fetchall()
+
+            column_names = {
+                column[1] for column in columns
+            }
+
+            if "user_id" not in column_names:
+
+                connection.execute("""
+                    ALTER TABLE conversations
+                    ADD COLUMN user_id TEXT REFERENCES users(id)
+                """)
 
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS messages (
@@ -57,6 +85,12 @@ class ConversationService:
                 CREATE INDEX IF NOT EXISTS
                 idx_messages_conversation
                 ON messages(conversation_id, id)
+            """)
+
+            connection.execute("""
+                CREATE INDEX IF NOT EXISTS
+                idx_conversations_user
+                ON conversations(user_id, updated_at)
             """)
 
             existing_conversations = connection.execute("""
@@ -78,7 +112,11 @@ class ConversationService:
                     VALUES (?, ?, ?)
                 """, (conversation_id, now, now))
 
-    def conversation_exists(self, conversation_id: str) -> bool:
+    def conversation_exists(
+        self,
+        conversation_id: str,
+        user_id: str
+    ) -> bool:
 
         with self._get_connection() as connection:
 
@@ -86,26 +124,33 @@ class ConversationService:
                 """
                 SELECT 1
                 FROM conversations
-                WHERE id = ?
+                WHERE id = ? AND user_id = ?
                 LIMIT 1
                 """,
-                (conversation_id,)
+                (conversation_id, user_id)
             ).fetchone()
 
         return result is not None
 
-    def get_history(self, conversation_id: str) -> list[dict]:
+    def get_history(
+        self,
+        conversation_id: str,
+        user_id: str
+    ) -> list[dict]:
 
         with self._get_connection() as connection:
 
             rows = connection.execute(
                 """
-                SELECT role, content
+                SELECT messages.role, messages.content
                 FROM messages
-                WHERE conversation_id = ?
-                ORDER BY id
+                INNER JOIN conversations
+                    ON conversations.id = messages.conversation_id
+                WHERE conversations.id = ?
+                  AND conversations.user_id = ?
+                ORDER BY messages.id
                 """,
-                (conversation_id,)
+                (conversation_id, user_id)
             ).fetchall()
 
         return [
@@ -116,7 +161,11 @@ class ConversationService:
             for row in rows
         ]
 
-    def get_conversation(self, conversation_id: str) -> dict | None:
+    def get_conversation(
+        self,
+        conversation_id: str,
+        user_id: str
+    ) -> dict | None:
 
         with self._get_connection() as connection:
 
@@ -124,9 +173,9 @@ class ConversationService:
                 """
                 SELECT id, created_at, updated_at
                 FROM conversations
-                WHERE id = ?
+                WHERE id = ? AND user_id = ?
                 """,
-                (conversation_id,)
+                (conversation_id, user_id)
             ).fetchone()
 
             if conversation is None:
@@ -158,6 +207,7 @@ class ConversationService:
 
     def get_conversations(
         self,
+        user_id: str,
         limit: int = 10,
         offset: int = 0
     ) -> list[dict]:
@@ -174,11 +224,14 @@ class ConversationService:
                 FROM conversations
                 LEFT JOIN messages
                     ON conversations.id = messages.conversation_id
+                WHERE conversations.user_id = ?
                 GROUP BY conversations.id
-                ORDER BY conversations.updated_at DESC, conversations.id DESC
+                ORDER BY
+                    conversations.updated_at DESC,
+                    conversations.id DESC
                 LIMIT ? OFFSET ?
                 """,
-                (limit, offset)
+                (user_id, limit, offset)
             ).fetchall()
 
         return [
@@ -191,17 +244,26 @@ class ConversationService:
             for row in rows
         ]
 
-    def get_conversations_count(self) -> int:
+    def get_conversations_count(self, user_id: str) -> int:
 
         with self._get_connection() as connection:
 
             result = connection.execute(
-                "SELECT COUNT(*) FROM conversations"
+                """
+                SELECT COUNT(*)
+                FROM conversations
+                WHERE user_id = ?
+                """,
+                (user_id,)
             ).fetchone()
 
         return result[0]
 
-    def delete_conversation(self, conversation_id: str) -> bool:
+    def delete_conversation(
+        self,
+        conversation_id: str,
+        user_id: str
+    ) -> bool:
 
         with self._get_connection() as connection:
 
@@ -209,10 +271,10 @@ class ConversationService:
                 """
                 SELECT 1
                 FROM conversations
-                WHERE id = ?
+                WHERE id = ? AND user_id = ?
                 LIMIT 1
                 """,
-                (conversation_id,)
+                (conversation_id, user_id)
             ).fetchone()
 
             if result is None:
@@ -229,9 +291,9 @@ class ConversationService:
             connection.execute(
                 """
                 DELETE FROM conversations
-                WHERE id = ?
+                WHERE id = ? AND user_id = ?
                 """,
-                (conversation_id,)
+                (conversation_id, user_id)
             )
 
         return True
@@ -239,6 +301,7 @@ class ConversationService:
     def add_message(
         self,
         conversation_id: str,
+        user_id: str,
         role: str,
         content: str
     ) -> None:
@@ -250,11 +313,31 @@ class ConversationService:
             connection.execute("""
                 INSERT OR IGNORE INTO conversations (
                     id,
+                    user_id,
                     created_at,
                     updated_at
                 )
-                VALUES (?, ?, ?)
-            """, (conversation_id, now, now))
+                VALUES (?, ?, ?, ?)
+            """, (
+                conversation_id,
+                user_id,
+                now,
+                now
+            ))
+
+            conversation = connection.execute(
+                """
+                SELECT user_id
+                FROM conversations
+                WHERE id = ?
+                """,
+                (conversation_id,)
+            ).fetchone()
+
+            if conversation is None or conversation[0] != user_id:
+                raise PermissionError(
+                    "Conversation does not belong to this user."
+                )
 
             connection.execute(
                 """
@@ -271,8 +354,8 @@ class ConversationService:
             connection.execute("""
                 UPDATE conversations
                 SET updated_at = ?
-                WHERE id = ?
-            """, (now, conversation_id))
+                WHERE id = ? AND user_id = ?
+            """, (now, conversation_id, user_id))
 
 
 conversation_service = ConversationService()

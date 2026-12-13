@@ -3,10 +3,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, status
 
+from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
 from app.api.conversations import router as conversations_router
+
 from app.core.logging_config import setup_logging
 from app.core.middleware import RequestTrackingMiddleware
+
 from app.services.conversation_service import conversation_service
 
 
@@ -26,6 +29,13 @@ async def lifespan(app: FastAPI):
 
 
 tags_metadata = [
+    {
+        "name": "Authentication",
+        "description": (
+            "User authentication and account management. "
+            "Register, log in, and retrieve the current user."
+        )
+    },
     {
         "name": "Chat",
         "description": (
@@ -60,6 +70,8 @@ An AI-powered customer support backend built with FastAPI.
 ## Features
 
 - AI-powered customer support using Google Gemini.
+- User registration and JWT authentication.
+- Secure password hashing with Argon2.
 - Conversation history and SQLite persistence.
 - Conversation management and pagination.
 - Request tracking with unique Request IDs.
@@ -68,6 +80,7 @@ An AI-powered customer support backend built with FastAPI.
 
 ## API Categories
 
+- **Authentication:** Register, log in, and manage user identity.
 - **Chat:** Send messages and retrieve chat history.
 - **Conversations:** Manage stored conversations.
 - **System:** Check API and database health.
@@ -82,6 +95,7 @@ All responses use JSON unless the endpoint returns an empty response.
 
 app.add_middleware(RequestTrackingMiddleware)
 
+app.include_router(auth_router)
 app.include_router(chat_router)
 app.include_router(conversations_router)
 

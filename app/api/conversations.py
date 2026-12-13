@@ -1,10 +1,20 @@
-from fastapi import APIRouter, Query, Path, HTTPException, Response, status
+from fastapi import (
+    APIRouter,
+    Query,
+    Path,
+    HTTPException,
+    Response,
+    status,
+    Depends
+)
 
 from app.schemas.chat import (
     ConversationListResponse,
     ConversationSummaryResponse,
     ConversationDetailResponse
 )
+
+from app.api.auth import get_current_user
 
 from app.services.conversation_service import conversation_service
 
@@ -16,35 +26,19 @@ router = APIRouter()
     "/conversations",
     response_model=ConversationListResponse,
     tags=["Conversations"],
-    summary="List all conversations",
+    summary="List user's conversations",
     description="""
-Retrieve a paginated list of stored conversations.
+Retrieve a paginated list of conversations belonging
+to the authenticated user.
 
-Results include conversation IDs, creation dates, update dates,
-and total message counts.
-
-Use `limit` and `offset` to navigate through the results.
+JWT authentication is required.
 """,
     responses={
         200: {
-            "description": "Conversations retrieved successfully.",
-            "content": {
-                "application/json": {
-                    "example": {
-                        "conversations": [
-                            {
-                                "id": "123e4567-e89b-12d3-a456-426614174000",
-                                "created_at": "2026-12-13T10:00:00",
-                                "updated_at": "2026-12-13T10:30:00",
-                                "total_messages": 4
-                            }
-                        ],
-                        "total": 1,
-                        "limit": 10,
-                        "offset": 0
-                    }
-                }
-            }
+            "description": "Conversations retrieved successfully."
+        },
+        401: {
+            "description": "Authentication required or token is invalid."
         }
     }
 )
@@ -59,15 +53,21 @@ def get_conversations(
         default=0,
         ge=0,
         description="Number of conversations to skip."
-    )
+    ),
+    current_user: dict = Depends(get_current_user)
 ):
 
+    user_id = current_user["id"]
+
     conversations = conversation_service.get_conversations(
+        user_id=user_id,
         limit=limit,
         offset=offset
     )
 
-    total = conversation_service.get_conversations_count()
+    total = conversation_service.get_conversations_count(
+        user_id=user_id
+    )
 
     return ConversationListResponse(
         conversations=[
@@ -86,34 +86,19 @@ def get_conversations(
     tags=["Conversations"],
     summary="Get conversation details",
     description="""
-Retrieve detailed information about a specific conversation,
+Retrieve detailed information about a conversation,
 including all stored messages.
 
-Returns HTTP 404 if the conversation does not exist.
+Users can only access their own conversations.
+
+JWT authentication is required.
 """,
     responses={
         200: {
-            "description": "Conversation details retrieved successfully.",
-            "content": {
-                "application/json": {
-                    "example": {
-                        "id": "123e4567-e89b-12d3-a456-426614174000",
-                        "created_at": "2026-12-13T10:00:00",
-                        "updated_at": "2026-12-13T10:30:00",
-                        "messages": [
-                            {
-                                "role": "user",
-                                "content": "Hello!"
-                            },
-                            {
-                                "role": "assistant",
-                                "content": "Hello! How can I help?"
-                            }
-                        ],
-                        "total_messages": 2
-                    }
-                }
-            }
+            "description": "Conversation details retrieved successfully."
+        },
+        401: {
+            "description": "Authentication required or token is invalid."
         },
         404: {
             "description": "Conversation not found."
@@ -123,11 +108,13 @@ Returns HTTP 404 if the conversation does not exist.
 def get_conversation(
     conversation_id: str = Path(
         description="Unique identifier of the conversation."
-    )
+    ),
+    current_user: dict = Depends(get_current_user)
 ):
 
     conversation = conversation_service.get_conversation(
-        conversation_id
+        conversation_id=conversation_id,
+        user_id=current_user["id"]
     )
 
     if conversation is None:
@@ -147,13 +134,16 @@ def get_conversation(
     description="""
 Permanently delete a conversation and all its associated messages.
 
-Returns HTTP 204 when deletion succeeds.
+Users can only delete their own conversations.
 
-Returns HTTP 404 if the conversation does not exist.
+JWT authentication is required.
 """,
     responses={
         204: {
-            "description": "Conversation successfully deleted. No response body."
+            "description": "Conversation successfully deleted."
+        },
+        401: {
+            "description": "Authentication required or token is invalid."
         },
         404: {
             "description": "Conversation not found."
@@ -163,11 +153,13 @@ Returns HTTP 404 if the conversation does not exist.
 def delete_conversation(
     conversation_id: str = Path(
         description="Unique identifier of the conversation to delete."
-    )
+    ),
+    current_user: dict = Depends(get_current_user)
 ):
 
     deleted = conversation_service.delete_conversation(
-        conversation_id
+        conversation_id=conversation_id,
+        user_id=current_user["id"]
     )
 
     if not deleted:
@@ -176,4 +168,6 @@ def delete_conversation(
             detail="Conversation not found"
         )
 
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return Response(
+        status_code=status.HTTP_204_NO_CONTENT
+    )

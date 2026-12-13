@@ -1,7 +1,31 @@
+import sqlite3
+
 import pytest
 
 from app.services import ai_service
 from app.services.conversation_service import ConversationService
+
+
+def create_test_user(db_path, user_id):
+
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            """
+            INSERT INTO users (
+                id,
+                email,
+                password_hash,
+                created_at
+            )
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                user_id,
+                f"{user_id}@example.com",
+                "test-hash",
+                "2026-01-01T00:00:00+00:00"
+            )
+        )
 
 
 def test_generate_response(monkeypatch, tmp_path):
@@ -23,18 +47,24 @@ def test_generate_response(monkeypatch, tmp_path):
 
     test_database = tmp_path / "test_ai.db"
 
+    service = ConversationService(str(test_database))
+
+    create_test_user(test_database, "test-user")
+
     monkeypatch.setattr(
         ai_service,
         "conversation_service",
-        ConversationService(str(test_database))
+        service
     )
 
     message = "I need help with my order"
     conversation_id = "test-conversation"
+    user_id = "test-user"
 
     response = ai_service.generate_response(
         message,
-        conversation_id
+        conversation_id,
+        user_id
     )
 
     assert isinstance(response, str)
@@ -45,13 +75,15 @@ def test_generate_response(monkeypatch, tmp_path):
 
     second_response = ai_service.generate_response(
         second_message,
-        conversation_id
+        conversation_id,
+        user_id
     )
 
     assert second_message in second_response
 
-    history = ai_service.conversation_service.get_history(
-        conversation_id
+    history = service.get_history(
+        conversation_id,
+        user_id
     )
 
     assert len(history) == 4
@@ -68,6 +100,12 @@ def test_generate_response_empty_answer(monkeypatch, tmp_path):
         def get_response(self, message, history=None):
             return ""
 
+    test_database = tmp_path / "empty.db"
+
+    service = ConversationService(str(test_database))
+
+    create_test_user(test_database, "test-user")
+
     monkeypatch.setattr(
         ai_service,
         "SupportAgent",
@@ -77,14 +115,15 @@ def test_generate_response_empty_answer(monkeypatch, tmp_path):
     monkeypatch.setattr(
         ai_service,
         "conversation_service",
-        ConversationService(str(tmp_path / "empty.db"))
+        service
     )
 
     with pytest.raises(ai_service.AIServiceError) as error:
 
         ai_service.generate_response(
             "Hello",
-            "test-conversation"
+            "test-conversation",
+            "test-user"
         )
 
     assert error.value.status_code == 502
@@ -98,6 +137,12 @@ def test_generate_response_configuration_error(monkeypatch, tmp_path):
         def get_response(self, message, history=None):
             raise ValueError("Configuration error")
 
+    test_database = tmp_path / "config.db"
+
+    service = ConversationService(str(test_database))
+
+    create_test_user(test_database, "test-user")
+
     monkeypatch.setattr(
         ai_service,
         "SupportAgent",
@@ -107,14 +152,15 @@ def test_generate_response_configuration_error(monkeypatch, tmp_path):
     monkeypatch.setattr(
         ai_service,
         "conversation_service",
-        ConversationService(str(tmp_path / "config.db"))
+        service
     )
 
     with pytest.raises(ai_service.AIServiceError) as error:
 
         ai_service.generate_response(
             "Hello",
-            "test-conversation"
+            "test-conversation",
+            "test-user"
         )
 
     assert error.value.status_code == 503
@@ -128,6 +174,12 @@ def test_generate_response_unexpected_error(monkeypatch, tmp_path):
         def get_response(self, message, history=None):
             raise RuntimeError("Unexpected error")
 
+    test_database = tmp_path / "unexpected.db"
+
+    service = ConversationService(str(test_database))
+
+    create_test_user(test_database, "test-user")
+
     monkeypatch.setattr(
         ai_service,
         "SupportAgent",
@@ -137,14 +189,15 @@ def test_generate_response_unexpected_error(monkeypatch, tmp_path):
     monkeypatch.setattr(
         ai_service,
         "conversation_service",
-        ConversationService(str(tmp_path / "unexpected.db"))
+        service
     )
 
     with pytest.raises(ai_service.AIServiceError) as error:
 
         ai_service.generate_response(
             "Hello",
-            "test-conversation"
+            "test-conversation",
+            "test-user"
         )
 
     assert error.value.status_code == 500

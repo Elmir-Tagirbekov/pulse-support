@@ -1,6 +1,6 @@
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.schemas.chat import (
     ChatRequest,
@@ -8,6 +8,8 @@ from app.schemas.chat import (
     ConversationHistoryResponse,
     MessageResponse
 )
+
+from app.api.auth import get_current_user
 
 from app.services.ai_service import (
     generate_response,
@@ -28,26 +30,22 @@ router = APIRouter()
     description="""
 Send a message to the AI-powered customer support agent.
 
-A new conversation is automatically created if no `conversation_id`
-is provided.
+JWT authentication is required.
 
-If an existing `conversation_id` is provided, the AI agent
-continues the conversation using its stored history.
+A new conversation is automatically created if no
+conversation_id is provided.
 
-The response includes the AI-generated answer and conversation ID.
+Existing conversations can only be accessed by their owners.
 """,
     responses={
         200: {
-            "description": "AI response generated successfully.",
-            "content": {
-                "application/json": {
-                    "example": {
-                        "answer": "Hello! How can I help you today?",
-                        "status": "success",
-                        "conversation_id": "123e4567-e89b-12d3-a456-426614174000"
-                    }
-                }
-            }
+            "description": "AI response generated successfully."
+        },
+        401: {
+            "description": "Authentication required or token is invalid."
+        },
+        404: {
+            "description": "Conversation not found."
         },
         429: {
             "description": "Gemini API rate limit exceeded."
@@ -66,14 +64,34 @@ The response includes the AI-generated answer and conversation ID.
         }
     }
 )
-def chat(request: ChatRequest):
+def chat(
+    request: ChatRequest,
+    current_user: dict = Depends(get_current_user)
+):
 
-    conversation_id = request.conversation_id or str(uuid4())
+    user_id = current_user["id"]
+
+    conversation_id = (
+        request.conversation_id or str(uuid4())
+    )
+
+    if request.conversation_id:
+
+        if not conversation_service.conversation_exists(
+            conversation_id,
+            user_id
+        ):
+            raise HTTPException(
+                status_code=404,
+                detail="Conversation not found"
+            )
 
     try:
+
         answer = generate_response(
             message=request.message,
-            conversation_id=conversation_id
+            conversation_id=conversation_id,
+            user_id=user_id
         )
 
         return ChatResponse(
@@ -83,6 +101,7 @@ def chat(request: ChatRequest):
         )
 
     except AIServiceError as error:
+
         raise HTTPException(
             status_code=error.status_code,
             detail=str(error)
@@ -95,48 +114,47 @@ def chat(request: ChatRequest):
     tags=["Chat"],
     summary="Get conversation message history",
     description="""
-Retrieve all messages belonging to a specific conversation.
+Retrieve messages belonging to a specific conversation.
 
-Messages are returned in chronological order.
+JWT authentication is required.
 
-Returns HTTP 404 if the conversation does not exist.
+Users can only retrieve their own conversations.
+
+Returns HTTP 404 if the conversation does not exist
+or does not belong to the authenticated user.
 """,
     responses={
         200: {
-            "description": "Conversation history retrieved successfully.",
-            "content": {
-                "application/json": {
-                    "example": {
-                        "conversation_id": "123e4567-e89b-12d3-a456-426614174000",
-                        "messages": [
-                            {
-                                "role": "user",
-                                "content": "Where is my order?"
-                            },
-                            {
-                                "role": "assistant",
-                                "content": "I can help you check your order."
-                            }
-                        ],
-                        "total_messages": 2
-                    }
-                }
-            }
+            "description": "Conversation history retrieved successfully."
+        },
+        401: {
+            "description": "Authentication required or token is invalid."
         },
         404: {
             "description": "Conversation not found."
         }
     }
 )
-def get_conversation_history(conversation_id: str):
+def get_conversation_history(
+    conversation_id: str,
+    current_user: dict = Depends(get_current_user)
+):
 
-    if not conversation_service.conversation_exists(conversation_id):
+    user_id = current_user["id"]
+
+    if not conversation_service.conversation_exists(
+        conversation_id,
+        user_id
+    ):
         raise HTTPException(
             status_code=404,
             detail="Conversation not found"
         )
 
-    history = conversation_service.get_history(conversation_id)
+    history = conversation_service.get_history(
+        conversation_id,
+        user_id
+    )
 
     return ConversationHistoryResponse(
         conversation_id=conversation_id,
