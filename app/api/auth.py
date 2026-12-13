@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -17,6 +19,8 @@ from app.core.security import (
     decode_access_token
 )
 
+
+logger = logging.getLogger("audit")
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -70,10 +74,21 @@ def register(request: Request, user_request: UserRegister):
     )
 
     if user is None:
+
+        logger.warning(
+            "event=registration_failed reason=account_exists ip=%s",
+            request.client.host if request.client else "unknown"
+        )
+
         raise HTTPException(
             409,
             detail="An account with this email already exists"
         )
+
+    logger.info(
+        "event=registration_success user_id=%s",
+        user["id"]
+    )
 
     access_token = create_access_token(user["id"])
 
@@ -103,11 +118,22 @@ def login(request: Request, user_request: UserLogin):
             user["password_hash"]
         )
     ):
+
+        logger.warning(
+            "event=login_failed ip=%s",
+            request.client.host if request.client else "unknown"
+        )
+
         raise HTTPException(
             401,
             detail="Invalid email or password",
             headers={"WWW-Authenticate": "Bearer"}
         )
+
+    logger.info(
+        "event=login_success user_id=%s",
+        user["id"]
+    )
 
     access_token = create_access_token(user["id"])
 

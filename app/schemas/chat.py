@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class ChatRequest(BaseModel):
@@ -18,6 +18,17 @@ class ChatRequest(BaseModel):
         ),
         examples=["123e4567-e89b-12d3-a456-426614174000"]
     )
+
+    @field_validator("message")
+    @classmethod
+    def validate_message(cls, value: str) -> str:
+
+        value = value.strip()
+
+        if not value:
+            raise ValueError("Message cannot be empty or contain only spaces.")
+
+        return value
 
     model_config = {
         "json_schema_extra": {
