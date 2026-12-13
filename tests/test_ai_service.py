@@ -2,11 +2,12 @@ from app.services import ai_service
 from app.services.conversation_service import ConversationService
 
 
-def test_generate_response(monkeypatch):
+def test_generate_response(monkeypatch, tmp_path):
 
     class FakeAgent:
 
-        received_history = []
+        def __init__(self):
+            self.received_history = []
 
         def get_response(self, message, history=None):
             self.received_history.append(list(history or []))
@@ -18,10 +19,12 @@ def test_generate_response(monkeypatch):
         FakeAgent
     )
 
+    test_database = tmp_path / "test_ai.db"
+
     monkeypatch.setattr(
         ai_service,
         "conversation_service",
-        ConversationService()
+        ConversationService(str(test_database))
     )
 
     message = "I need help with my order"

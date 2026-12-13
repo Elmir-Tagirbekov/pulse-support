@@ -1,6 +1,7 @@
 import sqlite3
 
 from pathlib import Path
+from datetime import datetime, timezone
 
 
 class ConversationService:
@@ -22,11 +23,21 @@ class ConversationService:
         with self._get_connection() as connection:
 
             connection.execute("""
+                CREATE TABLE IF NOT EXISTS conversations (
+                    id TEXT PRIMARY KEY,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+
+            connection.execute("""
                 CREATE TABLE IF NOT EXISTS messages (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     conversation_id TEXT NOT NULL,
                     role TEXT NOT NULL,
-                    content TEXT NOT NULL
+                    content TEXT NOT NULL,
+                    FOREIGN KEY (conversation_id)
+                        REFERENCES conversations(id)
                 )
             """)
 
@@ -36,6 +47,25 @@ class ConversationService:
                 ON messages(conversation_id, id)
             """)
 
+            existing_conversations = connection.execute("""
+                SELECT conversation_id
+                FROM messages
+                GROUP BY conversation_id
+            """).fetchall()
+
+            now = datetime.now(timezone.utc).isoformat()
+
+            for (conversation_id,) in existing_conversations:
+
+                connection.execute("""
+                    INSERT OR IGNORE INTO conversations (
+                        id,
+                        created_at,
+                        updated_at
+                    )
+                    VALUES (?, ?, ?)
+                """, (conversation_id, now, now))
+
     def conversation_exists(self, conversation_id: str) -> bool:
 
         with self._get_connection() as connection:
@@ -43,8 +73,8 @@ class ConversationService:
             result = connection.execute(
                 """
                 SELECT 1
-                FROM messages
-                WHERE conversation_id = ?
+                FROM conversations
+                WHERE id = ?
                 LIMIT 1
                 """,
                 (conversation_id,)
@@ -74,6 +104,33 @@ class ConversationService:
             for row in rows
         ]
 
+    def get_conversations(self) -> list[dict]:
+
+        with self._get_connection() as connection:
+
+            rows = connection.execute("""
+                SELECT
+                    conversations.id,
+                    conversations.created_at,
+                    conversations.updated_at,
+                    COUNT(messages.id) AS total_messages
+                FROM conversations
+                LEFT JOIN messages
+                    ON conversations.id = messages.conversation_id
+                GROUP BY conversations.id
+                ORDER BY conversations.updated_at DESC
+            """).fetchall()
+
+        return [
+            {
+                "id": row[0],
+                "created_at": row[1],
+                "updated_at": row[2],
+                "total_messages": row[3]
+            }
+            for row in rows
+        ]
+
     def add_message(
         self,
         conversation_id: str,
@@ -81,7 +138,18 @@ class ConversationService:
         content: str
     ) -> None:
 
+        now = datetime.now(timezone.utc).isoformat()
+
         with self._get_connection() as connection:
+
+            connection.execute("""
+                INSERT OR IGNORE INTO conversations (
+                    id,
+                    created_at,
+                    updated_at
+                )
+                VALUES (?, ?, ?)
+            """, (conversation_id, now, now))
 
             connection.execute(
                 """
@@ -94,6 +162,12 @@ class ConversationService:
                 """,
                 (conversation_id, role, content)
             )
+
+            connection.execute("""
+                UPDATE conversations
+                SET updated_at = ?
+                WHERE id = ?
+            """, (now, conversation_id))
 
 
 conversation_service = ConversationService()

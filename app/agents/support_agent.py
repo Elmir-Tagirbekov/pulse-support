@@ -1,4 +1,4 @@
-from openai import OpenAI
+from google import genai
 
 from app.core.config import settings
 
@@ -6,32 +6,44 @@ from app.core.config import settings
 class SupportAgent:
 
     def __init__(self):
-        if not settings.OPENAI_API_KEY:
-            raise ValueError("OPENAI_API_KEY is not configured")
 
-        self.client = OpenAI(
-            api_key=settings.OPENAI_API_KEY
+        if not settings.GEMINI_API_KEY:
+            raise ValueError("GEMINI_API_KEY is not configured")
+
+        self.client = genai.Client(
+            api_key=settings.GEMINI_API_KEY
         )
 
     def get_response(self, message: str, history: list = None) -> str:
 
-        conversation = list(history or [])
+        conversation = []
+
+        for item in history or []:
+
+            role = "model" if item["role"] == "assistant" else "user"
+
+            conversation.append({
+                "role": role,
+                "parts": [{"text": item["content"]}]
+            })
 
         conversation.append({
             "role": "user",
-            "content": message
+            "parts": [{"text": message}]
         })
 
-        response = self.client.responses.create(
-            model=settings.OPENAI_MODEL,
-            instructions=(
-                "You are Pulse Support, a professional "
-                "and friendly customer support assistant. "
-                "Use the conversation history to understand "
-                "the user's context. "
-                "If you don't know something, be honest."
-            ),
-            input=conversation
+        response = self.client.models.generate_content(
+            model=settings.GEMINI_MODEL,
+            contents=conversation,
+            config={
+                "system_instruction": (
+                    "You are Pulse Support, a professional "
+                    "and friendly customer support assistant. "
+                    "Use the conversation history to understand "
+                    "the user's context. "
+                    "If you don't know something, be honest."
+                )
+            }
         )
 
-        return response.output_text
+        return response.text

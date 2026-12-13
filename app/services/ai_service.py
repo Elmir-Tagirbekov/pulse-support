@@ -1,9 +1,4 @@
-from openai import (
-    APIError,
-    APIConnectionError,
-    AuthenticationError,
-    RateLimitError
-)
+from google.genai import errors
 
 from app.agents.support_agent import SupportAgent
 from app.services.conversation_service import conversation_service
@@ -25,6 +20,11 @@ def generate_response(message: str, conversation_id: str) -> str:
             history=history
         )
 
+        if not answer:
+            raise AIServiceError(
+                "AI service returned an empty response."
+            )
+
         conversation_service.add_message(
             conversation_id, "user", message
         )
@@ -35,17 +35,28 @@ def generate_response(message: str, conversation_id: str) -> str:
 
         return answer
 
-    except AuthenticationError:
-        raise AIServiceError("AI authentication failed.")
+    except errors.APIError as error:
 
-    except RateLimitError:
-        raise AIServiceError("AI service rate limit exceeded.")
+        if error.code == 429:
+            raise AIServiceError(
+                "Gemini API rate limit exceeded."
+            )
 
-    except APIConnectionError:
-        raise AIServiceError("Unable to connect to AI service.")
+        if error.code in (401, 403):
+            raise AIServiceError(
+                "Gemini API authentication failed."
+            )
 
-    except APIError:
-        raise AIServiceError("AI service is temporarily unavailable.")
+        if error.code >= 500:
+            raise AIServiceError(
+                "Gemini service is temporarily unavailable."
+            )
+
+        raise AIServiceError(
+            "Gemini API request failed."
+        )
 
     except ValueError:
-        raise AIServiceError("AI service is not configured.")
+        raise AIServiceError(
+            "Gemini service is not configured."
+        )

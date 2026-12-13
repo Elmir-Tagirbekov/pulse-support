@@ -6,8 +6,8 @@ class Settings(BaseSettings):
     APP_NAME: str = "Pulse Support"
     APP_VERSION: str = "0.1.0"
 
-    OPENAI_API_KEY: str = ""
-    OPENAI_MODEL: str = "gpt-5.5"
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
 
     model_config = SettingsConfigDict(
         env_file=".env",
