@@ -1,6 +1,9 @@
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from slowapi import Limiter
+
+from app.core.limiter import limiter
 
 from app.schemas.chat import (
     ChatRequest,
@@ -48,7 +51,7 @@ Existing conversations can only be accessed by their owners.
             "description": "Conversation not found."
         },
         429: {
-            "description": "Gemini API rate limit exceeded."
+            "description": "Rate limit exceeded or Gemini API rate limit exceeded."
         },
         502: {
             "description": "Gemini API request or authentication failed."
@@ -64,18 +67,20 @@ Existing conversations can only be accessed by their owners.
         }
     }
 )
+@limiter.limit("10/minute")
 def chat(
-    request: ChatRequest,
+    request: Request,
+    chat_request: ChatRequest,
     current_user: dict = Depends(get_current_user)
 ):
 
     user_id = current_user["id"]
 
     conversation_id = (
-        request.conversation_id or str(uuid4())
+        chat_request.conversation_id or str(uuid4())
     )
 
-    if request.conversation_id:
+    if chat_request.conversation_id:
 
         if not conversation_service.conversation_exists(
             conversation_id,
@@ -89,7 +94,7 @@ def chat(
     try:
 
         answer = generate_response(
-            message=request.message,
+            message=chat_request.message,
             conversation_id=conversation_id,
             user_id=user_id
         )

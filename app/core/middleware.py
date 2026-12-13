@@ -22,6 +22,21 @@ class RequestTrackingMiddleware(BaseHTTPMiddleware):
 
         response.headers["X-Request-ID"] = request_id
 
+        # Security headers
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = (
+            "camera=(), microphone=(), geolocation=()"
+        )
+
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "frame-ancestors 'none'; "
+            "object-src 'none'; "
+            "base-uri 'self'"
+        )
+
         logger.info(
             "Request completed | "
             "request_id=%s | "

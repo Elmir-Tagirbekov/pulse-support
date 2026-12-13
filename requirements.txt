@@ -47,3 +47,4 @@ pwdlib==0.4.2
 argon2-cffi==25.1.0
 email-validator==2.4.0
 dnspython==2.9.2
+slowapi==0.1.10

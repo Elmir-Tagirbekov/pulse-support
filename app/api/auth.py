@@ -1,45 +1,35 @@
-from fastapi import (
-    APIRouter,
-    Depends,
-    HTTPException,
-    status
-)
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from slowapi import Limiter
+
+from app.core.limiter import limiter
 from app.schemas.auth import (
     UserRegister,
     UserLogin,
     UserResponse,
     TokenResponse
 )
-
 from app.services.user_service import user_service
-
 from app.core.security import (
-    hash_password,
     verify_password,
     create_access_token,
     decode_access_token
 )
 
 
-router = APIRouter(
-    prefix="/auth",
-    tags=["Authentication"]
-)
+router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(
-        bearer_scheme
-    )
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)
 ):
 
     if credentials is None:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            401,
             detail="Authentication required",
             headers={"WWW-Authenticate": "Bearer"}
         )
@@ -48,7 +38,7 @@ def get_current_user(
 
     if payload is None:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            401,
             detail="Invalid or expired access token",
             headers={"WWW-Authenticate": "Bearer"}
         )
@@ -57,7 +47,7 @@ def get_current_user(
 
     if user is None:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            401,
             detail="User not found",
             headers={"WWW-Authenticate": "Bearer"}
         )
@@ -68,19 +58,20 @@ def get_current_user(
 @router.post(
     "/register",
     response_model=TokenResponse,
-    status_code=status.HTTP_201_CREATED,
+    status_code=201,
     summary="Register a new user"
 )
-def register(request: UserRegister):
+@limiter.limit("5/minute")
+def register(request: Request, user_request: UserRegister):
 
     user = user_service.create_user(
-        email=request.email,
-        password=request.password
+        email=user_request.email,
+        password=user_request.password
     )
 
     if user is None:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
+            409,
             detail="An account with this email already exists"
         )
 
@@ -100,16 +91,20 @@ def register(request: UserRegister):
     response_model=TokenResponse,
     summary="Authenticate a user"
 )
-def login(request: UserLogin):
+@limiter.limit("5/minute")
+def login(request: Request, user_request: UserLogin):
 
-    user = user_service.get_user_by_email(request.email)
+    user = user_service.get_user_by_email(user_request.email)
 
-    if user is None or not verify_password(
-        request.password,
-        user["password_hash"]
+    if (
+        user is None
+        or not verify_password(
+            user_request.password,
+            user["password_hash"]
+        )
     ):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            401,
             detail="Invalid email or password",
             headers={"WWW-Authenticate": "Bearer"}
         )

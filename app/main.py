@@ -2,11 +2,17 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
+
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 
 from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
 from app.api.conversations import router as conversations_router
 
+from app.core.config import settings
+from app.core.limiter import limiter
 from app.core.logging_config import setup_logging
 from app.core.middleware import RequestTrackingMiddleware
 
@@ -77,6 +83,9 @@ An AI-powered customer support backend built with FastAPI.
 - Request tracking with unique Request IDs.
 - Application logging and error handling.
 - Database health monitoring.
+- Rate limiting for sensitive API endpoints.
+- CORS configuration for frontend integration.
+- HTTP security headers.
 
 ## API Categories
 
@@ -93,7 +102,25 @@ All responses use JSON unless the endpoint returns an empty response.
 )
 
 
+app.state.limiter = limiter
+
+app.add_exception_handler(
+    RateLimitExceeded,
+    _rate_limit_exceeded_handler
+)
+
 app.add_middleware(RequestTrackingMiddleware)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
+    expose_headers=["X-Request-ID"],
+    max_age=600
+)
+
 
 app.include_router(auth_router)
 app.include_router(chat_router)
