@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException, status
 from app.api.chat import router as chat_router
 from app.api.conversations import router as conversations_router
 from app.core.logging_config import setup_logging
+from app.core.middleware import RequestTrackingMiddleware
 from app.services.conversation_service import conversation_service
 
 
@@ -31,6 +32,8 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+
+app.add_middleware(RequestTrackingMiddleware)
 
 app.include_router(chat_router)
 app.include_router(conversations_router)
