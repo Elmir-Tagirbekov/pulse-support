@@ -30,12 +30,32 @@ class RequestTrackingMiddleware(BaseHTTPMiddleware):
             "camera=(), microphone=(), geolocation=()"
         )
 
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; "
-            "frame-ancestors 'none'; "
-            "object-src 'none'; "
-            "base-uri 'self'"
-        )
+        # Swagger UI requires external assets and inline initialization scripts.
+        # This relaxed policy applies only to API documentation pages.
+        if request.url.path in (
+            "/docs",
+            "/docs/",
+            "/redoc",
+            "/redoc/",
+            "/docs/oauth2-redirect",
+        ):
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; "
+                "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "img-src 'self' data: https://fastapi.tiangolo.com; "
+                "connect-src 'self'; "
+                "frame-ancestors 'none'; "
+                "object-src 'none'; "
+                "base-uri 'self'"
+            )
+        else:
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; "
+                "frame-ancestors 'none'; "
+                "object-src 'none'; "
+                "base-uri 'self'"
+            )
 
         logger.info(
             "Request completed | "
