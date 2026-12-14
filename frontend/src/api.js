@@ -89,6 +89,30 @@ export async function getCurrentUser() {
 }
 
 
+// Get conversations with pagination
+export async function getConversations(limit = 20, offset = 0) {
+  const params = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  })
+
+  return apiRequest(`/conversations?${params.toString()}`, {
+    method: 'GET',
+  })
+}
+
+
+// Get a conversation with all its messages
+export async function getConversation(conversationId) {
+  return apiRequest(
+    `/conversations/${encodeURIComponent(conversationId)}`,
+    {
+      method: 'GET',
+    }
+  )
+}
+
+
 // Get the stored authentication token
 export function getAuthToken() {
   return sessionStorage.getItem(TOKEN_KEY)

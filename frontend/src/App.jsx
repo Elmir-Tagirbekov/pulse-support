@@ -1,92 +1,18 @@
+import { useEffect, useState } from 'react'
 import './App.css'
+import { getConversations } from './api.js'
 
-const conversations = [
-  {
-    initials: 'JD',
-    name: 'John Davis',
-    email: 'john.davis@example.com',
-    subject: 'Order delivery problem',
-    message: 'My order has not arrived yet...',
-    time: '2 min ago',
-    status: 'Open',
-    color: 'purple',
-  },
-  {
-    initials: 'SM',
-    name: 'Sarah Miller',
-    email: 'sarah.m@example.com',
-    subject: 'Refund request',
-    message: 'I would like to request a refund...',
-    time: '15 min ago',
-    status: 'Pending',
-    color: 'blue',
-  },
-  {
-    initials: 'RJ',
-    name: 'Robert Johnson',
-    email: 'robert.j@example.com',
-    subject: 'Account access issue',
-    message: 'I cannot access my account...',
-    time: '32 min ago',
-    status: 'Resolved',
-    color: 'orange',
-  },
-  {
-    initials: 'EW',
-    name: 'Emily Wilson',
-    email: 'emily.w@example.com',
-    subject: 'Payment confirmation',
-    message: 'I have completed my payment...',
-    time: '1 hour ago',
-    status: 'Open',
-    color: 'pink',
-  },
-  {
-    initials: 'MK',
-    name: 'Michael King',
-    email: 'michael.k@example.com',
-    subject: 'Product information',
-    message: 'Could you tell me more about...',
-    time: '2 hours ago',
-    status: 'Resolved',
-    color: 'green',
-  },
-]
 
-const stats = [
-  {
-    label: 'Total conversations',
-    value: '2,548',
-    change: '+12.8%',
-    note: 'vs. last month',
-    icon: 'chat',
-    color: 'purple',
-  },
-  {
-    label: 'Open conversations',
-    value: '128',
-    change: '+8.2%',
-    note: 'vs. last month',
-    icon: 'inbox',
-    color: 'blue',
-  },
-  {
-    label: 'Resolved today',
-    value: '86',
-    change: '+18.4%',
-    note: 'vs. yesterday',
-    icon: 'check',
-    color: 'green',
-  },
-  {
-    label: 'Average response',
-    value: '1.8m',
-    change: '-12.5%',
-    note: 'vs. last month',
-    icon: 'clock',
-    color: 'orange',
-  },
-]
+function formatDate(dateString) {
+  if (!dateString) return 'Unknown'
+
+  const date = new Date(dateString)
+
+  if (Number.isNaN(date.getTime())) return 'Unknown'
+
+  return date.toLocaleString()
+}
+
 
 function Icon({ name, size = 20 }) {
   const paths = {
@@ -122,7 +48,8 @@ function Icon({ name, size = 20 }) {
   )
 }
 
-function Sidebar() {
+
+function Sidebar({ total }) {
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -152,7 +79,7 @@ function Sidebar() {
         <a href="#conversations" className="nav-item">
           <Icon name="chat" />
           <span>Conversations</span>
-          <span className="nav-count">12</span>
+          <span className="nav-count">{total ?? 0}</span>
         </a>
 
         <a href="#inbox" className="nav-item">
@@ -202,6 +129,7 @@ function Sidebar() {
   )
 }
 
+
 function StatCard({ stat }) {
   return (
     <div className="stat-card">
@@ -222,6 +150,7 @@ function StatCard({ stat }) {
   )
 }
 
+
 function ActivityChart() {
   const bars = [
     35, 52, 42, 65, 48, 72, 55,
@@ -235,18 +164,17 @@ function ActivityChart() {
       <div className="card-heading">
         <div>
           <h3>Conversation activity</h3>
-          <p>Track your customer support performance</p>
+          <p>Historical analytics will be connected later</p>
         </div>
 
-        <button className="period-button">
+        <button className="period-button" disabled>
           Last 30 days <span>⌄</span>
         </button>
       </div>
 
       <div className="chart-summary">
-        <strong>1,284</strong>
-        <span className="chart-growth">↗ 14.2%</span>
-        <span className="chart-comparison">vs. previous period</span>
+        <strong>—</strong>
+        <span className="chart-comparison">Analytics API not connected</span>
       </div>
 
       <div className="chart">
@@ -270,17 +198,17 @@ function ActivityChart() {
               <div
                 key={index}
                 className="chart-bar"
-                style={{ height: `${height}%` }}
+                style={{ height: `${height}%`, opacity: 0.25 }}
               />
             ))}
           </div>
 
           <div className="chart-x-axis">
-            <span>Nov 15</span>
-            <span>Nov 22</span>
-            <span>Nov 29</span>
-            <span>Dec 06</span>
-            <span>Dec 14</span>
+            <span>—</span>
+            <span>—</span>
+            <span>—</span>
+            <span>—</span>
+            <span>—</span>
           </div>
         </div>
       </div>
@@ -288,81 +216,212 @@ function ActivityChart() {
   )
 }
 
-function RecentConversations() {
+
+function RecentConversations({
+  conversations,
+  loading,
+  error,
+  onRetry,
+}) {
   return (
     <div className="conversations-card" id="conversations">
       <div className="card-heading">
         <div>
           <h3>Recent conversations</h3>
-          <p>Keep track of your latest customer requests</p>
+          <p>Your latest conversations from the database</p>
         </div>
 
-        <a href="#conversations" className="view-all">
-          View all <Icon name="arrow" size={15} />
-        </a>
+        <span className="view-all">
+          {conversations.length} loaded
+        </span>
       </div>
 
-      <div className="table-wrapper">
-        <table>
-          <thead>
-            <tr>
-              <th>CUSTOMER</th>
-              <th>SUBJECT</th>
-              <th>STATUS</th>
-              <th>TIME</th>
-              <th></th>
-            </tr>
-          </thead>
+      {loading && (
+        <div style={{ padding: '35px 10px', textAlign: 'center', color: '#85879a', fontSize: '12px' }}>
+          Loading conversations...
+        </div>
+      )}
 
-          <tbody>
-            {conversations.map((conversation) => (
-              <tr key={conversation.email}>
-                <td>
-                  <div className="customer-cell">
-                    <div className={`customer-avatar ${conversation.color}`}>
-                      {conversation.initials}
-                    </div>
-                    <div>
-                      <strong>{conversation.name}</strong>
-                      <span>{conversation.email}</span>
-                    </div>
-                  </div>
-                </td>
+      {!loading && error && (
+        <div style={{ padding: '30px 10px', textAlign: 'center' }}>
+          <p style={{ color: '#d45b6b', fontSize: '12px', marginBottom: '14px' }}>
+            {error}
+          </p>
+          <button className="new-conversation" onClick={onRetry}>
+            Try again
+          </button>
+        </div>
+      )}
 
-                <td>
-                  <div className="subject-cell">
-                    <strong>{conversation.subject}</strong>
-                    <span>{conversation.message}</span>
-                  </div>
-                </td>
+      {!loading && !error && conversations.length === 0 && (
+        <div style={{ padding: '35px 10px', textAlign: 'center', color: '#85879a', fontSize: '12px' }}>
+          No conversations yet. Start a conversation through the API.
+        </div>
+      )}
 
-                <td>
-                  <span className={`status ${conversation.status.toLowerCase()}`}>
-                    <span className="status-dot" />
-                    {conversation.status}
-                  </span>
-                </td>
-
-                <td className="time-cell">{conversation.time}</td>
-
-                <td>
-                  <button className="more-button" aria-label="More options">
-                    <Icon name="more" size={19} />
-                  </button>
-                </td>
+      {!loading && !error && conversations.length > 0 && (
+        <div className="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>CONVERSATION</th>
+                <th>ID</th>
+                <th>MESSAGES</th>
+                <th>CREATED</th>
+                <th>LAST UPDATED</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+
+            <tbody>
+              {conversations.map((conversation) => (
+                <tr key={conversation.id}>
+                  <td>
+                    <div className="customer-cell">
+                      <div className="customer-avatar purple">
+                        PS
+                      </div>
+                      <div>
+                        <strong>Conversation {conversation.id.slice(0, 8)}</strong>
+                        <span>Stored conversation</span>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td>
+                    <div className="subject-cell">
+                      <strong title={conversation.id}>
+                        {conversation.id.slice(0, 12)}...
+                      </strong>
+                      <span>Conversation ID</span>
+                    </div>
+                  </td>
+
+                  <td>
+                    <span className="status open">
+                      <span className="status-dot" />
+                      {conversation.total_messages}
+                    </span>
+                  </td>
+
+                  <td className="time-cell">
+                    {formatDate(conversation.created_at)}
+                  </td>
+
+                  <td className="time-cell">
+                    {formatDate(conversation.updated_at)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }
 
+
 function App() {
+  const [conversations, setConversations] = useState([])
+  const [total, setTotal] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  async function loadConversations() {
+    setLoading(true)
+    setError('')
+
+    try {
+      const data = await getConversations(20, 0)
+
+      setConversations(data.conversations || [])
+      setTotal(data.total || 0)
+    } catch (err) {
+      setError(err.message || 'Failed to load conversations.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    let isActive = true
+
+    async function fetchConversations() {
+      try {
+        const data = await getConversations(20, 0)
+
+        if (isActive) {
+          setConversations(data.conversations || [])
+          setTotal(data.total || 0)
+        }
+      } catch (err) {
+        if (isActive) {
+          setError(err.message || 'Failed to load conversations.')
+        }
+      } finally {
+        if (isActive) {
+          setLoading(false)
+        }
+      }
+    }
+
+    fetchConversations()
+
+    return () => {
+      isActive = false
+    }
+  }, [])
+
+  const totalMessages = conversations.reduce(
+    (sum, conversation) => sum + (conversation.total_messages || 0),
+    0
+  )
+
+  const stats = [
+    {
+      label: 'Total conversations',
+      value: total.toLocaleString(),
+      change: 'Live',
+      note: 'From database',
+      icon: 'chat',
+      color: 'purple',
+    },
+    {
+      label: 'Loaded conversations',
+      value: conversations.length.toString(),
+      change: 'Live',
+      note: 'Current page',
+      icon: 'inbox',
+      color: 'blue',
+    },
+    {
+      label: 'Messages loaded',
+      value: totalMessages.toLocaleString(),
+      change: 'Live',
+      note: 'Current page',
+      icon: 'check',
+      color: 'green',
+    },
+    {
+      label: 'Average response',
+      value: '—',
+      change: 'N/A',
+      note: 'Not available yet',
+      icon: 'clock',
+      color: 'orange',
+    },
+  ]
+
+  const currentDate = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  }).toUpperCase()
+
   return (
     <div className="app-layout">
-      <Sidebar />
+      <Sidebar total={total} />
 
       <main className="main-content">
         <header className="topbar">
@@ -391,13 +450,13 @@ function App() {
         <div className="dashboard-content" id="dashboard">
           <section className="welcome-section">
             <div>
-              <div className="welcome-date">MONDAY, DECEMBER 14, 2026</div>
+              <div className="welcome-date">{currentDate}</div>
               <h1>Good evening, Admin <span>✦</span></h1>
               <p>Here's what's happening with your support team today.</p>
             </div>
 
-            <button className="new-conversation">
-              <span>+</span> New conversation
+            <button className="new-conversation" onClick={loadConversations}>
+              <span>↻</span> Refresh data
             </button>
           </section>
 
@@ -414,7 +473,7 @@ function App() {
               <div className="card-heading">
                 <div>
                   <h3>AI performance</h3>
-                  <p>Your assistant overview</p>
+                  <p>Performance analytics</p>
                 </div>
                 <div className="ai-status">
                   <span /> Active
@@ -424,8 +483,8 @@ function App() {
               <div className="performance-score">
                 <div className="score-circle">
                   <div>
-                    <strong>94%</strong>
-                    <span>Efficiency</span>
+                    <strong>—</strong>
+                    <span>Not available</span>
                   </div>
                 </div>
               </div>
@@ -434,24 +493,29 @@ function App() {
                 <div>
                   <span className="metric-dot purple-dot" />
                   <span>AI resolved</span>
-                  <strong>76%</strong>
+                  <strong>—</strong>
                 </div>
                 <div>
                   <span className="metric-dot blue-dot" />
                   <span>Human assisted</span>
-                  <strong>24%</strong>
+                  <strong>—</strong>
                 </div>
               </div>
 
               <div className="performance-footer">
                 <Icon name="check" size={16} />
-                AI assistant is performing well
+                Analytics will be connected later
               </div>
             </div>
           </section>
 
           <section className="recent-section">
-            <RecentConversations />
+            <RecentConversations
+              conversations={conversations}
+              loading={loading}
+              error={error}
+              onRetry={loadConversations}
+            />
           </section>
 
           <footer className="dashboard-footer">
