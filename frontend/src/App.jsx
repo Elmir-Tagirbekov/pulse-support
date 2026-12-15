@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 import { getConversations, getConversation } from './api.js'
+import ChatAssistant from './ChatAssistant.jsx'
 
 
 function formatDate(dateString) {
@@ -49,7 +50,7 @@ function Icon({ name, size = 20 }) {
 }
 
 
-function Sidebar({ total }) {
+function Sidebar({ total, activePage, onNavigate }) {
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -71,7 +72,14 @@ function Sidebar({ total }) {
       <div className="nav-section">
         <span className="nav-label">WORKSPACE</span>
 
-        <a href="#dashboard" className="nav-item active">
+        <a
+          href="#dashboard"
+          className={`nav-item ${activePage === 'dashboard' ? 'active' : ''}`}
+          onClick={(event) => {
+            event.preventDefault()
+            onNavigate('dashboard')
+          }}
+        >
           <Icon name="grid" />
           <span>Dashboard</span>
         </a>
@@ -96,7 +104,14 @@ function Sidebar({ total }) {
       <div className="nav-section">
         <span className="nav-label">INTELLIGENCE</span>
 
-        <a href="#ai-assistant" className="nav-item">
+        <a
+          href="#ai-assistant"
+          className={`nav-item ${activePage === 'ai-assistant' ? 'active' : ''}`}
+          onClick={(event) => {
+            event.preventDefault()
+            onNavigate('ai-assistant')
+          }}
+        >
           <Icon name="bot" />
           <span>AI Assistant</span>
           <span className="ai-badge">AI</span>
@@ -502,6 +517,7 @@ function ConversationDetails({
 
 
 function App() {
+  const [activePage, setActivePage] = useState('dashboard')
   const [conversations, setConversations] = useState([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -626,7 +642,11 @@ function App() {
 
   return (
     <div className="app-layout">
-      <Sidebar total={total} />
+      <Sidebar
+        total={total}
+        activePage={activePage}
+        onNavigate={setActivePage}
+      />
 
       <main className="main-content">
         <header className="topbar">
@@ -634,7 +654,11 @@ function App() {
             <span>Workspace</span>
             <span className="breadcrumb-divider">/</span>
             <strong>
-              {selectedConversation ? 'Conversation details' : 'Dashboard'}
+              {activePage === 'ai-assistant'
+                ? 'AI Assistant'
+                : selectedConversation
+                  ? 'Conversation details'
+                  : 'Dashboard'}
             </strong>
           </div>
 
@@ -655,7 +679,9 @@ function App() {
         </header>
 
         <div className="dashboard-content" id="dashboard">
-          {selectedConversation || conversationLoading || conversationError ? (
+          {activePage === 'ai-assistant' ? (
+            <ChatAssistant onConversationUpdated={loadConversations} />
+          ) : selectedConversation || conversationLoading || conversationError ? (
             <ConversationDetails
               conversation={selectedConversation}
               loading={conversationLoading}

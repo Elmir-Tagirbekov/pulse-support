@@ -113,6 +113,23 @@ export async function getConversation(conversationId) {
 }
 
 
+// Send a message to the AI support agent
+export async function sendMessage(message, conversationId = null) {
+  const body = {
+    message,
+  }
+
+  if (conversationId) {
+    body.conversation_id = conversationId
+  }
+
+  return apiRequest('/chat', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+}
+
+
 // Get the stored authentication token
 export function getAuthToken() {
   return sessionStorage.getItem(TOKEN_KEY)
