@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import './App.css'
-import { getConversations } from './api.js'
+import { getConversations, getConversation } from './api.js'
 
 
 function formatDate(dateString) {
@@ -222,6 +222,7 @@ function RecentConversations({
   loading,
   error,
   onRetry,
+  onSelect,
 }) {
   return (
     <div className="conversations-card" id="conversations">
@@ -274,7 +275,19 @@ function RecentConversations({
 
             <tbody>
               {conversations.map((conversation) => (
-                <tr key={conversation.id}>
+                <tr
+                  key={conversation.id}
+                  onClick={() => onSelect(conversation.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      onSelect(conversation.id)
+                    }
+                  }}
+                  tabIndex={0}
+                  aria-label={`Open conversation ${conversation.id}`}
+                  style={{ cursor: 'pointer' }}
+                >
                   <td>
                     <div className="customer-cell">
                       <div className="customer-avatar purple">
@@ -282,7 +295,7 @@ function RecentConversations({
                       </div>
                       <div>
                         <strong>Conversation {conversation.id.slice(0, 8)}</strong>
-                        <span>Stored conversation</span>
+                        <span>Click to view conversation</span>
                       </div>
                     </div>
                   </td>
@@ -321,11 +334,182 @@ function RecentConversations({
 }
 
 
+function ConversationDetails({
+  conversation,
+  loading,
+  error,
+  onBack,
+  onRetry,
+}) {
+  if (loading) {
+    return (
+      <div className="conversations-card" style={{ padding: '45px 20px', textAlign: 'center' }}>
+        <p>Loading conversation...</p>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="conversations-card" style={{ padding: '30px 20px' }}>
+        <p style={{ color: '#d45b6b' }}>{error}</p>
+        <button className="new-conversation" onClick={onRetry}>
+          Try again
+        </button>
+        <button
+          className="period-button"
+          onClick={onBack}
+          style={{ marginLeft: '10px' }}
+        >
+          Back to conversations
+        </button>
+      </div>
+    )
+  }
+
+  if (!conversation) return null
+
+  return (
+    <section>
+      <div style={{ marginBottom: '20px' }}>
+        <button
+          className="period-button"
+          onClick={onBack}
+          style={{ cursor: 'pointer' }}
+        >
+          ← Back to conversations
+        </button>
+      </div>
+
+      <div className="conversations-card" style={{ padding: '24px' }}>
+        <div className="card-heading">
+          <div>
+            <h3>Conversation details</h3>
+            <p
+              style={{
+                overflowWrap: 'anywhere',
+                marginTop: '8px',
+              }}
+            >
+              ID: {conversation.id}
+            </p>
+          </div>
+
+          <span className="status open">
+            <span className="status-dot" />
+            {conversation.total_messages} messages
+          </span>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '24px',
+            padding: '16px 0',
+            borderBottom: '1px solid #eeeef4',
+            color: '#85879a',
+            fontSize: '12px',
+          }}
+        >
+          <div>
+            <strong style={{ display: 'block', color: '#292940', marginBottom: '5px' }}>
+              Created
+            </strong>
+            {formatDate(conversation.created_at)}
+          </div>
+
+          <div>
+            <strong style={{ display: 'block', color: '#292940', marginBottom: '5px' }}>
+              Last updated
+            </strong>
+            {formatDate(conversation.updated_at)}
+          </div>
+        </div>
+
+        <div style={{ paddingTop: '22px' }}>
+          <h3 style={{ fontSize: '15px', marginBottom: '18px' }}>
+            Messages
+          </h3>
+
+          {(!conversation.messages || conversation.messages.length === 0) && (
+            <p style={{ color: '#85879a', fontSize: '13px' }}>
+              This conversation has no messages.
+            </p>
+          )}
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {(conversation.messages || []).map((message, index) => {
+              const isUser = message.role === 'user'
+              const isAssistant = message.role === 'assistant'
+
+              const roleLabel = isUser
+                ? 'Customer'
+                : isAssistant
+                  ? 'AI Assistant'
+                  : message.role
+
+              return (
+                <div
+                  key={`${message.role}-${index}`}
+                  style={{
+                    alignSelf: isUser ? 'flex-start' : 'stretch',
+                    maxWidth: isUser ? '85%' : '100%',
+                    padding: '15px 17px',
+                    borderRadius: '12px',
+                    background: isUser ? '#f0efff' : '#f7f8fc',
+                    border: '1px solid #eeeef4',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      marginBottom: '9px',
+                    }}
+                  >
+                    <strong
+                      style={{
+                        fontSize: '12px',
+                        color: isUser ? '#6d5ce8' : '#292940',
+                      }}
+                    >
+                      {roleLabel}
+                    </strong>
+                  </div>
+
+                  <div
+                    style={{
+                      fontSize: '13px',
+                      lineHeight: '1.7',
+                      color: '#45465c',
+                      whiteSpace: 'pre-wrap',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {message.content}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+
 function App() {
   const [conversations, setConversations] = useState([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  const [selectedConversation, setSelectedConversation] = useState(null)
+  const [conversationLoading, setConversationLoading] = useState(false)
+  const [conversationError, setConversationError] = useState('')
 
   async function loadConversations() {
     setLoading(true)
@@ -341,6 +525,27 @@ function App() {
     } finally {
       setLoading(false)
     }
+  }
+
+  async function openConversation(conversationId) {
+    setSelectedConversation(null)
+    setConversationLoading(true)
+    setConversationError('')
+
+    try {
+      const data = await getConversation(conversationId)
+      setSelectedConversation(data)
+    } catch (err) {
+      setConversationError(err.message || 'Failed to load conversation.')
+    } finally {
+      setConversationLoading(false)
+    }
+  }
+
+  function closeConversation() {
+    setSelectedConversation(null)
+    setConversationError('')
+    setConversationLoading(false)
   }
 
   useEffect(() => {
@@ -428,7 +633,9 @@ function App() {
           <div className="breadcrumb">
             <span>Workspace</span>
             <span className="breadcrumb-divider">/</span>
-            <strong>Dashboard</strong>
+            <strong>
+              {selectedConversation ? 'Conversation details' : 'Dashboard'}
+            </strong>
           </div>
 
           <div className="topbar-actions">
@@ -448,80 +655,99 @@ function App() {
         </header>
 
         <div className="dashboard-content" id="dashboard">
-          <section className="welcome-section">
-            <div>
-              <div className="welcome-date">{currentDate}</div>
-              <h1>Good evening, Admin <span>✦</span></h1>
-              <p>Here's what's happening with your support team today.</p>
-            </div>
+          {selectedConversation || conversationLoading || conversationError ? (
+            <ConversationDetails
+              conversation={selectedConversation}
+              loading={conversationLoading}
+              error={conversationError}
+              onBack={closeConversation}
+              onRetry={() => {
+                const conversationId = selectedConversation?.id
 
-            <button className="new-conversation" onClick={loadConversations}>
-              <span>↻</span> Refresh data
-            </button>
-          </section>
-
-          <section className="stats-grid">
-            {stats.map((stat) => (
-              <StatCard key={stat.label} stat={stat} />
-            ))}
-          </section>
-
-          <section className="overview-grid">
-            <ActivityChart />
-
-            <div className="performance-card">
-              <div className="card-heading">
+                if (conversationId) {
+                  openConversation(conversationId)
+                }
+              }}
+            />
+          ) : (
+            <>
+              <section className="welcome-section">
                 <div>
-                  <h3>AI performance</h3>
-                  <p>Performance analytics</p>
+                  <div className="welcome-date">{currentDate}</div>
+                  <h1>Good evening, Admin <span>✦</span></h1>
+                  <p>Here's what's happening with your support team today.</p>
                 </div>
-                <div className="ai-status">
-                  <span /> Active
-                </div>
-              </div>
 
-              <div className="performance-score">
-                <div className="score-circle">
-                  <div>
-                    <strong>—</strong>
-                    <span>Not available</span>
+                <button className="new-conversation" onClick={loadConversations}>
+                  <span>↻</span> Refresh data
+                </button>
+              </section>
+
+              <section className="stats-grid">
+                {stats.map((stat) => (
+                  <StatCard key={stat.label} stat={stat} />
+                ))}
+              </section>
+
+              <section className="overview-grid">
+                <ActivityChart />
+
+                <div className="performance-card">
+                  <div className="card-heading">
+                    <div>
+                      <h3>AI performance</h3>
+                      <p>Performance analytics</p>
+                    </div>
+                    <div className="ai-status">
+                      <span /> Active
+                    </div>
+                  </div>
+
+                  <div className="performance-score">
+                    <div className="score-circle">
+                      <div>
+                        <strong>—</strong>
+                        <span>Not available</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="performance-metrics">
+                    <div>
+                      <span className="metric-dot purple-dot" />
+                      <span>AI resolved</span>
+                      <strong>—</strong>
+                    </div>
+                    <div>
+                      <span className="metric-dot blue-dot" />
+                      <span>Human assisted</span>
+                      <strong>—</strong>
+                    </div>
+                  </div>
+
+                  <div className="performance-footer">
+                    <Icon name="check" size={16} />
+                    Analytics will be connected later
                   </div>
                 </div>
-              </div>
+              </section>
 
-              <div className="performance-metrics">
-                <div>
-                  <span className="metric-dot purple-dot" />
-                  <span>AI resolved</span>
-                  <strong>—</strong>
-                </div>
-                <div>
-                  <span className="metric-dot blue-dot" />
-                  <span>Human assisted</span>
-                  <strong>—</strong>
-                </div>
-              </div>
+              <section className="recent-section">
+                <RecentConversations
+                  conversations={conversations}
+                  loading={loading}
+                  error={error}
+                  onRetry={loadConversations}
+                  onSelect={openConversation}
+                />
+              </section>
 
-              <div className="performance-footer">
-                <Icon name="check" size={16} />
-                Analytics will be connected later
-              </div>
-            </div>
-          </section>
-
-          <section className="recent-section">
-            <RecentConversations
-              conversations={conversations}
-              loading={loading}
-              error={error}
-              onRetry={loadConversations}
-            />
-          </section>
-
-          <footer className="dashboard-footer">
-            <span>© 2026 Pulse Support</span>
-            <span>Built for better customer experiences.</span>
-          </footer>
+              <footer className="dashboard-footer">
+                <span>© 2026 Pulse Support</span>
+                <span>Built for better customer experiences.</span>
+              </footer>
+            </>
+          )}
         </div>
       </main>
     </div>
