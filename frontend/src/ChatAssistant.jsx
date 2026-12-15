@@ -1,13 +1,57 @@
-import { useState } from 'react'
-import { sendMessage } from './api.js'
+import { useEffect, useState } from 'react'
+import { getConversation, sendMessage } from './api.js'
 
 
-export default function ChatAssistant({ onConversationUpdated }) {
+export default function ChatAssistant({
+  onConversationUpdated,
+  initialConversationId = null,
+  onClearConversation,
+}) {
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [conversationId, setConversationId] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadConversation() {
+      if (!initialConversationId) {
+        setMessages([])
+        setConversationId(null)
+        setError('')
+        return
+      }
+
+      setLoading(true)
+      setError('')
+      setMessages([])
+
+      try {
+        const conversation = await getConversation(initialConversationId)
+
+        if (cancelled) return
+
+        setConversationId(conversation.id)
+        setMessages(conversation.messages || [])
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || 'Failed to load conversation.')
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
+
+    loadConversation()
+
+    return () => {
+      cancelled = true
+    }
+  }, [initialConversationId])
 
   async function handleSend(event) {
     event.preventDefault()
@@ -59,6 +103,10 @@ export default function ChatAssistant({ onConversationUpdated }) {
     setConversationId(null)
     setInput('')
     setError('')
+
+    if (onClearConversation) {
+      onClearConversation()
+    }
   }
 
   return (
@@ -75,9 +123,11 @@ export default function ChatAssistant({ onConversationUpdated }) {
       >
         <div>
           <div className="welcome-date">PULSE SUPPORT AI</div>
+
           <h1 style={{ fontSize: '26px', marginTop: '8px' }}>
             AI Assistant
           </h1>
+
           <p style={{ color: '#85879a', fontSize: '13px', marginTop: '7px' }}>
             Chat with your AI-powered support assistant.
           </p>
@@ -131,6 +181,7 @@ export default function ChatAssistant({ onConversationUpdated }) {
             <strong style={{ fontSize: '13px', color: '#292940' }}>
               Pulse AI
             </strong>
+
             <div style={{ fontSize: '11px', color: '#85879a', marginTop: '3px' }}>
               Powered by Gemini
             </div>
@@ -156,7 +207,21 @@ export default function ChatAssistant({ onConversationUpdated }) {
             gap: '18px',
           }}
         >
-          {messages.length === 0 && (
+          {loading && messages.length === 0 && (
+            <div
+              style={{
+                margin: 'auto',
+                textAlign: 'center',
+                color: '#85879a',
+                fontSize: '13px',
+                padding: '35px 10px',
+              }}
+            >
+              Loading conversation...
+            </div>
+          )}
+
+          {!loading && messages.length === 0 && (
             <div
               style={{
                 margin: 'auto',
@@ -191,7 +256,7 @@ export default function ChatAssistant({ onConversationUpdated }) {
 
             return (
               <div
-                key={index}
+                key={message.id || index}
                 style={{
                   alignSelf: isUser ? 'flex-end' : 'flex-start',
                   maxWidth: '80%',
@@ -228,7 +293,7 @@ export default function ChatAssistant({ onConversationUpdated }) {
             )
           })}
 
-          {loading && (
+          {loading && messages.length > 0 && (
             <div
               style={{
                 alignSelf: 'flex-start',

@@ -271,7 +271,7 @@ function RecentConversations({
 
       {!loading && !error && conversations.length === 0 && (
         <div style={{ padding: '35px 10px', textAlign: 'center', color: '#85879a', fontSize: '12px' }}>
-          No conversations yet. Start a conversation through the API.
+          No conversations yet. Start a conversation through the AI Assistant.
         </div>
       )}
 
@@ -355,6 +355,7 @@ function ConversationDetails({
   error,
   onBack,
   onRetry,
+  onContinue,
 }) {
   if (loading) {
     return (
@@ -386,13 +387,20 @@ function ConversationDetails({
 
   return (
     <section>
-      <div style={{ marginBottom: '20px' }}>
+      <div style={{ marginBottom: '20px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
         <button
           className="period-button"
           onClick={onBack}
           style={{ cursor: 'pointer' }}
         >
           ← Back to conversations
+        </button>
+
+        <button
+          className="new-conversation"
+          onClick={() => onContinue(conversation.id)}
+        >
+          Continue in AI Assistant →
         </button>
       </div>
 
@@ -526,6 +534,7 @@ function App() {
   const [selectedConversation, setSelectedConversation] = useState(null)
   const [conversationLoading, setConversationLoading] = useState(false)
   const [conversationError, setConversationError] = useState('')
+  const [assistantConversationId, setAssistantConversationId] = useState(null)
 
   async function loadConversations() {
     setLoading(true)
@@ -562,6 +571,17 @@ function App() {
     setSelectedConversation(null)
     setConversationError('')
     setConversationLoading(false)
+  }
+
+  function continueConversation(conversationId) {
+    setAssistantConversationId(conversationId)
+    setSelectedConversation(null)
+    setConversationError('')
+    setActivePage('ai-assistant')
+  }
+
+  function clearAssistantConversation() {
+    setAssistantConversationId(null)
   }
 
   useEffect(() => {
@@ -645,7 +665,13 @@ function App() {
       <Sidebar
         total={total}
         activePage={activePage}
-        onNavigate={setActivePage}
+        onNavigate={(page) => {
+          if (page === 'ai-assistant' && assistantConversationId === null) {
+            setAssistantConversationId(null)
+          }
+
+          setActivePage(page)
+        }}
       />
 
       <main className="main-content">
@@ -680,13 +706,19 @@ function App() {
 
         <div className="dashboard-content" id="dashboard">
           {activePage === 'ai-assistant' ? (
-            <ChatAssistant onConversationUpdated={loadConversations} />
+            <ChatAssistant
+              key={assistantConversationId || 'new-conversation'}
+              initialConversationId={assistantConversationId}
+              onClearConversation={clearAssistantConversation}
+              onConversationUpdated={loadConversations}
+            />
           ) : selectedConversation || conversationLoading || conversationError ? (
             <ConversationDetails
               conversation={selectedConversation}
               loading={conversationLoading}
               error={conversationError}
               onBack={closeConversation}
+              onContinue={continueConversation}
               onRetry={() => {
                 const conversationId = selectedConversation?.id
 
