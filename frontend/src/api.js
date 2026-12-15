@@ -113,6 +113,17 @@ export async function getConversation(conversationId) {
 }
 
 
+// Delete a conversation
+export async function deleteConversation(conversationId) {
+  return apiRequest(
+    `/conversations/${encodeURIComponent(conversationId)}`,
+    {
+      method: 'DELETE',
+    }
+  )
+}
+
+
 // Send a message to the AI support agent
 export async function sendMessage(message, conversationId = null) {
   const body = {

@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import './App.css'
-import { getConversations, getConversation } from './api.js'
+import {
+  getConversations,
+  getConversation,
+  deleteConversation,
+} from './api.js'
 import ChatAssistant from './ChatAssistant.jsx'
 
 
@@ -238,6 +242,8 @@ function RecentConversations({
   error,
   onRetry,
   onSelect,
+  onDelete,
+  deletingConversationId,
 }) {
   return (
     <div className="conversations-card" id="conversations">
@@ -285,61 +291,91 @@ function RecentConversations({
                 <th>MESSAGES</th>
                 <th>CREATED</th>
                 <th>LAST UPDATED</th>
+                <th>ACTIONS</th>
               </tr>
             </thead>
 
             <tbody>
-              {conversations.map((conversation) => (
-                <tr
-                  key={conversation.id}
-                  onClick={() => onSelect(conversation.id)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault()
-                      onSelect(conversation.id)
-                    }
-                  }}
-                  tabIndex={0}
-                  aria-label={`Open conversation ${conversation.id}`}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <td>
-                    <div className="customer-cell">
-                      <div className="customer-avatar purple">
-                        PS
+              {conversations.map((conversation) => {
+                const isDeleting = deletingConversationId === conversation.id
+
+                return (
+                  <tr
+                    key={conversation.id}
+                    onClick={() => onSelect(conversation.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        onSelect(conversation.id)
+                      }
+                    }}
+                    tabIndex={0}
+                    aria-label={`Open conversation ${conversation.id}`}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    <td>
+                      <div className="customer-cell">
+                        <div className="customer-avatar purple">
+                          PS
+                        </div>
+                        <div>
+                          <strong>Conversation {conversation.id.slice(0, 8)}</strong>
+                          <span>Click to view conversation</span>
+                        </div>
                       </div>
-                      <div>
-                        <strong>Conversation {conversation.id.slice(0, 8)}</strong>
-                        <span>Click to view conversation</span>
+                    </td>
+
+                    <td>
+                      <div className="subject-cell">
+                        <strong title={conversation.id}>
+                          {conversation.id.slice(0, 12)}...
+                        </strong>
+                        <span>Conversation ID</span>
                       </div>
-                    </div>
-                  </td>
+                    </td>
 
-                  <td>
-                    <div className="subject-cell">
-                      <strong title={conversation.id}>
-                        {conversation.id.slice(0, 12)}...
-                      </strong>
-                      <span>Conversation ID</span>
-                    </div>
-                  </td>
+                    <td>
+                      <span className="status open">
+                        <span className="status-dot" />
+                        {conversation.total_messages}
+                      </span>
+                    </td>
 
-                  <td>
-                    <span className="status open">
-                      <span className="status-dot" />
-                      {conversation.total_messages}
-                    </span>
-                  </td>
+                    <td className="time-cell">
+                      {formatDate(conversation.created_at)}
+                    </td>
 
-                  <td className="time-cell">
-                    {formatDate(conversation.created_at)}
-                  </td>
+                    <td className="time-cell">
+                      {formatDate(conversation.updated_at)}
+                    </td>
 
-                  <td className="time-cell">
-                    {formatDate(conversation.updated_at)}
-                  </td>
-                </tr>
-              ))}
+                    <td>
+                      <button
+                        type="button"
+                        disabled={isDeleting}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          onDelete(conversation.id)
+                        }}
+                        style={{
+                          border: '1px solid #f0cbd0',
+                          background: isDeleting ? '#f7f7fa' : '#fff5f5',
+                          color: '#c34f5d',
+                          borderRadius: '7px',
+                          padding: '7px 11px',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          cursor: isDeleting ? 'not-allowed' : 'pointer',
+                          opacity: isDeleting ? 0.6 : 1,
+                        }}
+                        aria-label={`Delete conversation ${conversation.id}`}
+                      >
+                        {isDeleting ? 'Deleting...' : 'Delete'}
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -536,6 +572,9 @@ function App() {
   const [conversationError, setConversationError] = useState('')
   const [assistantConversationId, setAssistantConversationId] = useState(null)
 
+  const [deletingConversationId, setDeletingConversationId] = useState(null)
+  const [deletionError, setDeletionError] = useState('')
+
   async function loadConversations() {
     setLoading(true)
     setError('')
@@ -549,6 +588,37 @@ function App() {
       setError(err.message || 'Failed to load conversations.')
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function handleDeleteConversation(conversationId) {
+    const confirmed = window.confirm(
+      'Are you sure you want to delete this conversation? This action cannot be undone.'
+    )
+
+    if (!confirmed) return
+
+    setDeletingConversationId(conversationId)
+    setDeletionError('')
+
+    try {
+      await deleteConversation(conversationId)
+
+      setConversations((current) =>
+        current.filter((conversation) => conversation.id !== conversationId)
+      )
+
+      setTotal((current) => Math.max(0, current - 1))
+
+      if (selectedConversation?.id === conversationId) {
+        closeConversation()
+      }
+
+      await loadConversations()
+    } catch (err) {
+      setDeletionError(err.message || 'Failed to delete conversation.')
+    } finally {
+      setDeletingConversationId(null)
     }
   }
 
@@ -741,6 +811,34 @@ function App() {
                 </button>
               </section>
 
+              {deletionError && (
+                <div
+                  role="alert"
+                  style={{
+                    marginBottom: '16px',
+                    padding: '12px 16px',
+                    borderRadius: '8px',
+                    background: '#fff5f5',
+                    color: '#c34f5d',
+                    fontSize: '13px',
+                  }}
+                >
+                  {deletionError}
+                  <button
+                    onClick={() => setDeletionError('')}
+                    style={{
+                      marginLeft: '12px',
+                      border: 'none',
+                      background: 'transparent',
+                      color: 'inherit',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+
               <section className="stats-grid">
                 {stats.map((stat) => (
                   <StatCard key={stat.label} stat={stat} />
@@ -797,6 +895,8 @@ function App() {
                   error={error}
                   onRetry={loadConversations}
                   onSelect={openConversation}
+                  onDelete={handleDeleteConversation}
+                  deletingConversationId={deletingConversationId}
                 />
               </section>
 
