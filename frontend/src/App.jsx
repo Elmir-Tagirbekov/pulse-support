@@ -244,18 +244,72 @@ function RecentConversations({
   onSelect,
   onDelete,
   deletingConversationId,
+  search,
+  onSearchChange,
+  total,
 }) {
   return (
     <div className="conversations-card" id="conversations">
-      <div className="card-heading">
+      <div className="card-heading" style={{ flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <h3>Recent conversations</h3>
           <p>Your latest conversations from the database</p>
         </div>
 
-        <span className="view-all">
-          {conversations.length} loaded
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+          <span className="view-all">
+            {total} found
+          </span>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '9px',
+              background: '#f8f8fc',
+              border: '1px solid #e9e9f1',
+              borderRadius: '9px',
+              padding: '0 12px',
+              minWidth: '230px',
+            }}
+          >
+            <Icon name="search" size={17} />
+
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => onSearchChange(event.target.value)}
+              placeholder="Search conversations..."
+              aria-label="Search conversations"
+              style={{
+                width: '100%',
+                border: 'none',
+                outline: 'none',
+                background: 'transparent',
+                padding: '11px 0',
+                fontSize: '12px',
+                color: '#292940',
+              }}
+            />
+
+            {search && (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                aria-label="Clear search"
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  color: '#85879a',
+                  cursor: 'pointer',
+                  fontSize: '17px',
+                }}
+              >
+                ×
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       {loading && (
@@ -277,7 +331,9 @@ function RecentConversations({
 
       {!loading && !error && conversations.length === 0 && (
         <div style={{ padding: '35px 10px', textAlign: 'center', color: '#85879a', fontSize: '12px' }}>
-          No conversations yet. Start a conversation through the AI Assistant.
+          {search.trim()
+            ? `No conversations found for "${search}".`
+            : 'No conversations yet. Start a conversation through the AI Assistant.'}
         </div>
       )}
 
@@ -567,6 +623,9 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+
   const [selectedConversation, setSelectedConversation] = useState(null)
   const [conversationLoading, setConversationLoading] = useState(false)
   const [conversationError, setConversationError] = useState('')
@@ -575,12 +634,54 @@ function App() {
   const [deletingConversationId, setDeletingConversationId] = useState(null)
   const [deletionError, setDeletionError] = useState('')
 
+  // Debounce search input
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setDebouncedSearch(search.trim())
+    }, 350)
+
+    return () => clearTimeout(timeout)
+  }, [search])
+
+  // Load conversations whenever the search query changes
+  useEffect(() => {
+    let isActive = true
+
+    async function fetchConversations() {
+      setLoading(true)
+      setError('')
+
+      try {
+        const data = await getConversations(20, 0, debouncedSearch)
+
+        if (isActive) {
+          setConversations(data.conversations || [])
+          setTotal(data.total || 0)
+        }
+      } catch (err) {
+        if (isActive) {
+          setError(err.message || 'Failed to load conversations.')
+        }
+      } finally {
+        if (isActive) {
+          setLoading(false)
+        }
+      }
+    }
+
+    fetchConversations()
+
+    return () => {
+      isActive = false
+    }
+  }, [debouncedSearch])
+
   async function loadConversations() {
     setLoading(true)
     setError('')
 
     try {
-      const data = await getConversations(20, 0)
+      const data = await getConversations(20, 0, debouncedSearch)
 
       setConversations(data.conversations || [])
       setTotal(data.total || 0)
@@ -654,35 +755,6 @@ function App() {
     setAssistantConversationId(null)
   }
 
-  useEffect(() => {
-    let isActive = true
-
-    async function fetchConversations() {
-      try {
-        const data = await getConversations(20, 0)
-
-        if (isActive) {
-          setConversations(data.conversations || [])
-          setTotal(data.total || 0)
-        }
-      } catch (err) {
-        if (isActive) {
-          setError(err.message || 'Failed to load conversations.')
-        }
-      } finally {
-        if (isActive) {
-          setLoading(false)
-        }
-      }
-    }
-
-    fetchConversations()
-
-    return () => {
-      isActive = false
-    }
-  }, [])
-
   const totalMessages = conversations.reduce(
     (sum, conversation) => sum + (conversation.total_messages || 0),
     0
@@ -701,7 +773,7 @@ function App() {
       label: 'Loaded conversations',
       value: conversations.length.toString(),
       change: 'Live',
-      note: 'Current page',
+      note: 'Current results',
       icon: 'inbox',
       color: 'blue',
     },
@@ -709,7 +781,7 @@ function App() {
       label: 'Messages loaded',
       value: totalMessages.toLocaleString(),
       change: 'Live',
-      note: 'Current page',
+      note: 'Current results',
       icon: 'check',
       color: 'green',
     },
@@ -759,17 +831,6 @@ function App() {
           </div>
 
           <div className="topbar-actions">
-            <button className="search-button">
-              <Icon name="search" size={18} />
-              <span>Search anything...</span>
-              <kbd>⌘ K</kbd>
-            </button>
-
-            <button className="notification-button" aria-label="Notifications">
-              <Icon name="bell" size={19} />
-              <span />
-            </button>
-
             <div className="topbar-avatar">E</div>
           </div>
         </header>
@@ -897,6 +958,9 @@ function App() {
                   onSelect={openConversation}
                   onDelete={handleDeleteConversation}
                   deletingConversationId={deletingConversationId}
+                  search={search}
+                  onSearchChange={setSearch}
+                  total={total}
                 />
               </section>
 

@@ -31,6 +31,8 @@ router = APIRouter()
 Retrieve a paginated list of conversations belonging
 to the authenticated user.
 
+Supports searching by conversation ID and message content.
+
 JWT authentication is required.
 """,
     responses={
@@ -54,19 +56,28 @@ def get_conversations(
         ge=0,
         description="Number of conversations to skip."
     ),
+    search: str | None = Query(
+        default=None,
+        max_length=200,
+        description="Search by conversation ID or message content."
+    ),
     current_user: dict = Depends(get_current_user)
 ):
 
     user_id = current_user["id"]
 
+    search = search.strip() if search else None
+
     conversations = conversation_service.get_conversations(
         user_id=user_id,
         limit=limit,
-        offset=offset
+        offset=offset,
+        search=search
     )
 
     total = conversation_service.get_conversations_count(
-        user_id=user_id
+        user_id=user_id,
+        search=search
     )
 
     return ConversationListResponse(

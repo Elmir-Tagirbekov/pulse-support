@@ -89,12 +89,20 @@ export async function getCurrentUser() {
 }
 
 
-// Get conversations with pagination
-export async function getConversations(limit = 20, offset = 0) {
+// Get conversations with pagination and search
+export async function getConversations(
+  limit = 20,
+  offset = 0,
+  search = ''
+) {
   const params = new URLSearchParams({
     limit: String(limit),
     offset: String(offset),
   })
+
+  if (search.trim()) {
+    params.set('search', search.trim())
+  }
 
   return apiRequest(`/conversations?${params.toString()}`, {
     method: 'GET',

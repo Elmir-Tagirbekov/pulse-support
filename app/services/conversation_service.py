@@ -112,6 +112,25 @@ class ConversationService:
                     VALUES (?, ?, ?)
                 """, (conversation_id, now, now))
 
+    def _build_search_pattern(self, search: str | None) -> str | None:
+
+        if not search:
+            return None
+
+        search = search.strip()
+
+        if not search:
+            return None
+
+        escaped_search = (
+            search
+            .replace("!", "!!")
+            .replace("%", "!%")
+            .replace("_", "!_")
+        )
+
+        return f"%{escaped_search}%"
+
     def conversation_exists(
         self,
         conversation_id: str,
@@ -209,29 +228,61 @@ class ConversationService:
         self,
         user_id: str,
         limit: int = 10,
-        offset: int = 0
+        offset: int = 0,
+        search: str | None = None
     ) -> list[dict]:
+
+        search_pattern = self._build_search_pattern(search)
+
+        query = """
+            SELECT
+                conversations.id,
+                conversations.created_at,
+                conversations.updated_at,
+                COUNT(messages.id) AS total_messages
+            FROM conversations
+            LEFT JOIN messages
+                ON conversations.id = messages.conversation_id
+            WHERE conversations.user_id = ?
+        """
+
+        parameters = [user_id]
+
+        if search_pattern:
+
+            query += """
+                AND (
+                    conversations.id LIKE ? ESCAPE '!'
+                    OR EXISTS (
+                        SELECT 1
+                        FROM messages AS search_messages
+                        WHERE search_messages.conversation_id =
+                            conversations.id
+                        AND search_messages.content LIKE ? ESCAPE '!'
+                    )
+                )
+            """
+
+            parameters.extend([
+                search_pattern,
+                search_pattern
+            ])
+
+        query += """
+            GROUP BY conversations.id
+            ORDER BY
+                conversations.updated_at DESC,
+                conversations.id DESC
+            LIMIT ? OFFSET ?
+        """
+
+        parameters.extend([limit, offset])
 
         with self._get_connection() as connection:
 
             rows = connection.execute(
-                """
-                SELECT
-                    conversations.id,
-                    conversations.created_at,
-                    conversations.updated_at,
-                    COUNT(messages.id) AS total_messages
-                FROM conversations
-                LEFT JOIN messages
-                    ON conversations.id = messages.conversation_id
-                WHERE conversations.user_id = ?
-                GROUP BY conversations.id
-                ORDER BY
-                    conversations.updated_at DESC,
-                    conversations.id DESC
-                LIMIT ? OFFSET ?
-                """,
-                (user_id, limit, offset)
+                query,
+                parameters
             ).fetchall()
 
         return [
@@ -244,17 +295,47 @@ class ConversationService:
             for row in rows
         ]
 
-    def get_conversations_count(self, user_id: str) -> int:
+    def get_conversations_count(
+        self,
+        user_id: str,
+        search: str | None = None
+    ) -> int:
+
+        search_pattern = self._build_search_pattern(search)
+
+        query = """
+            SELECT COUNT(*)
+            FROM conversations
+            WHERE user_id = ?
+        """
+
+        parameters = [user_id]
+
+        if search_pattern:
+
+            query += """
+                AND (
+                    id LIKE ? ESCAPE '!'
+                    OR EXISTS (
+                        SELECT 1
+                        FROM messages AS search_messages
+                        WHERE search_messages.conversation_id =
+                            conversations.id
+                        AND search_messages.content LIKE ? ESCAPE '!'
+                    )
+                )
+            """
+
+            parameters.extend([
+                search_pattern,
+                search_pattern
+            ])
 
         with self._get_connection() as connection:
 
             result = connection.execute(
-                """
-                SELECT COUNT(*)
-                FROM conversations
-                WHERE user_id = ?
-                """,
-                (user_id,)
+                query,
+                parameters
             ).fetchone()
 
         return result[0]
