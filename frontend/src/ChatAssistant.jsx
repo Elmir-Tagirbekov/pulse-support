@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getConversation, sendMessage } from './api.js'
-
 
 export default function ChatAssistant({
   onConversationUpdated,
@@ -13,6 +12,9 @@ export default function ChatAssistant({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
+  const messagesContainerRef = useRef(null)
+  const inputRef = useRef(null)
+
   useEffect(() => {
     let cancelled = false
 
@@ -21,6 +23,7 @@ export default function ChatAssistant({
         setMessages([])
         setConversationId(null)
         setError('')
+        setLoading(false)
         return
       }
 
@@ -53,6 +56,18 @@ export default function ChatAssistant({
     }
   }, [initialConversationId])
 
+  // Scroll only the messages container, never the entire page.
+  useEffect(() => {
+    const container = messagesContainerRef.current
+
+    if (!container) return
+
+    container.scrollTo({
+      top: container.scrollHeight,
+      behavior: 'smooth',
+    })
+  }, [messages, loading])
+
   async function handleSend(event) {
     event.preventDefault()
 
@@ -66,6 +81,7 @@ export default function ChatAssistant({
     setMessages((previous) => [
       ...previous,
       {
+        id: `user-${Date.now()}`,
         role: 'user',
         content: message,
       },
@@ -81,18 +97,20 @@ export default function ChatAssistant({
       setMessages((previous) => [
         ...previous,
         {
+          id: `assistant-${Date.now()}`,
           role: 'assistant',
           content: response.answer,
         },
       ])
 
       if (onConversationUpdated) {
-        onConversationUpdated()
+        await onConversationUpdated()
       }
     } catch (err) {
       setError(err.message || 'Failed to get AI response.')
     } finally {
       setLoading(false)
+      inputRef.current?.focus({ preventScroll: true })
     }
   }
 
@@ -107,10 +125,70 @@ export default function ChatAssistant({
     if (onClearConversation) {
       onClearConversation()
     }
+
+    inputRef.current?.focus({ preventScroll: true })
   }
 
   return (
     <section style={{ maxWidth: '1000px', margin: '0 auto' }}>
+      <style>
+        {`
+          @keyframes pulseMessageAppear {
+            from {
+              opacity: 0;
+              transform: translateY(9px);
+            }
+            to {
+              opacity: 1;
+              transform: translateY(0);
+            }
+          }
+
+          @keyframes pulseTyping {
+            0%, 60%, 100% {
+              transform: translateY(0);
+              opacity: 0.45;
+            }
+            30% {
+              transform: translateY(-5px);
+              opacity: 1;
+            }
+          }
+
+          .pulse-message {
+            animation: pulseMessageAppear 0.25s ease-out;
+          }
+
+          .pulse-typing-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #8b7ce9;
+            animation: pulseTyping 1.2s infinite ease-in-out;
+          }
+
+          .pulse-typing-dot:nth-child(2) {
+            animation-delay: 0.15s;
+          }
+
+          .pulse-typing-dot:nth-child(3) {
+            animation-delay: 0.3s;
+          }
+
+          .pulse-chat-input:focus {
+            border-color: #8b7ce9 !important;
+            box-shadow: 0 0 0 3px rgba(109, 92, 232, 0.09);
+          }
+
+          @media (prefers-reduced-motion: reduce) {
+            .pulse-message,
+            .pulse-typing-dot {
+              animation: none !important;
+            }
+          }
+        `}
+      </style>
+
       <div
         style={{
           display: 'flex',
@@ -190,21 +268,31 @@ export default function ChatAssistant({
           <div
             style={{
               marginLeft: 'auto',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '7px',
               fontSize: '11px',
-              color: '#269b72',
+              color: loading ? '#c28a42' : '#269b72',
             }}
           >
-            ● Connected
+            <span>●</span>
+            {loading ? 'Generating response' : 'Connected'}
           </div>
         </div>
 
         <div
+          ref={messagesContainerRef}
           style={{
             flex: 1,
             padding: '24px',
             display: 'flex',
             flexDirection: 'column',
             gap: '18px',
+            minHeight: '350px',
+            maxHeight: '600px',
+            overflowY: 'auto',
+            overscrollBehavior: 'contain',
+            scrollBehavior: 'smooth',
           }}
         >
           {loading && messages.length === 0 && (
@@ -257,6 +345,7 @@ export default function ChatAssistant({
             return (
               <div
                 key={message.id || index}
+                className="pulse-message"
                 style={{
                   alignSelf: isUser ? 'flex-end' : 'flex-start',
                   maxWidth: '80%',
@@ -295,21 +384,44 @@ export default function ChatAssistant({
 
           {loading && messages.length > 0 && (
             <div
+              className="pulse-message"
               style={{
                 alignSelf: 'flex-start',
-                padding: '13px 16px',
-                background: '#f7f8fc',
-                borderRadius: '12px',
-                color: '#85879a',
-                fontSize: '13px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '7px',
               }}
             >
-              Pulse AI is thinking...
+              <span style={{ fontSize: '11px', color: '#85879a' }}>
+                Pulse AI
+              </span>
+
+              <div
+                role="status"
+                aria-label="Pulse AI is generating a response"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '16px',
+                  background: '#f7f8fc',
+                  borderRadius: '12px',
+                }}
+              >
+                <span className="pulse-typing-dot" />
+                <span className="pulse-typing-dot" />
+                <span className="pulse-typing-dot" />
+              </div>
+
+              <span style={{ fontSize: '11px', color: '#85879a' }}>
+                Pulse AI is thinking...
+              </span>
             </div>
           )}
 
           {error && (
             <div
+              role="alert"
               style={{
                 padding: '12px 15px',
                 borderRadius: '9px',
@@ -334,6 +446,8 @@ export default function ChatAssistant({
           }}
         >
           <textarea
+            ref={inputRef}
+            className="pulse-chat-input"
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
@@ -358,6 +472,7 @@ export default function ChatAssistant({
               fontFamily: 'inherit',
               fontSize: '13px',
               color: '#292940',
+              transition: 'border-color 0.2s, box-shadow 0.2s',
             }}
           />
 
@@ -374,6 +489,7 @@ export default function ChatAssistant({
               fontWeight: '600',
               cursor: loading || !input.trim() ? 'not-allowed' : 'pointer',
               opacity: loading || !input.trim() ? 0.6 : 1,
+              transition: 'opacity 0.2s',
             }}
           >
             {loading ? 'Sending...' : 'Send ↑'}
