@@ -89,6 +89,14 @@ export async function getCurrentUser() {
 }
 
 
+// Get dashboard statistics
+export async function getDashboardStats() {
+  return apiRequest('/conversations/stats', {
+    method: 'GET',
+  })
+}
+
+
 // Get conversations with pagination and search
 export async function getConversations(
   limit = 20,

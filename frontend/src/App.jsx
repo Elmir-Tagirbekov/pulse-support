@@ -4,12 +4,11 @@ import {
   getConversations,
   getConversation,
   deleteConversation,
+  getDashboardStats,
 } from './api.js'
 import ChatAssistant from './ChatAssistant.jsx'
 
-
 const PAGE_SIZE = 20
-
 
 function formatDate(dateString) {
   if (!dateString) return 'Unknown'
@@ -21,7 +20,6 @@ function formatDate(dateString) {
   return date.toLocaleString()
 }
 
-
 function Icon({ name, size = 20 }) {
   const paths = {
     grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /></>,
@@ -32,8 +30,6 @@ function Icon({ name, size = 20 }) {
     chart: <><path d="M3 3v18h18" /><path d="m19 9-5 5-4-4-5 5" /></>,
     settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2Z" /></>,
     search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
-    bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></>,
-    arrow: <><path d="M7 17 17 7M7 7h10v10" /></>,
     check: <><path d="m5 12 4 4L19 6" /></>,
     clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
     more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
@@ -55,7 +51,6 @@ function Icon({ name, size = 20 }) {
     </svg>
   )
 }
-
 
 function Sidebar({ total, activePage, onNavigate }) {
   return (
@@ -151,7 +146,6 @@ function Sidebar({ total, activePage, onNavigate }) {
   )
 }
 
-
 function StatCard({ stat }) {
   return (
     <div className="stat-card">
@@ -172,39 +166,43 @@ function StatCard({ stat }) {
   )
 }
 
+function ActivityChart({ activity = [] }) {
+  const maxCount = Math.max(
+    1,
+    ...activity.map((item) => item.conversations || 0)
+  )
 
-function ActivityChart() {
-  const bars = [
-    35, 52, 42, 65, 48, 72, 55,
-    40, 60, 76, 50, 67, 45, 82,
-    60, 48, 70, 88, 55, 74, 63,
-    45, 68, 90, 58, 76, 65, 95,
-  ]
+  const totalActivity = activity.reduce(
+    (sum, item) => sum + (item.conversations || 0),
+    0
+  )
 
   return (
     <div className="chart-card">
       <div className="card-heading">
         <div>
           <h3>Conversation activity</h3>
-          <p>Historical analytics will be connected later</p>
+          <p>New conversations over the last 7 days</p>
         </div>
 
         <button className="period-button" disabled>
-          Last 30 days <span>⌄</span>
+          Last 7 days <span>⌄</span>
         </button>
       </div>
 
       <div className="chart-summary">
-        <strong>—</strong>
-        <span className="chart-comparison">Analytics API not connected</span>
+        <strong>{totalActivity.toLocaleString()}</strong>
+        <span className="chart-comparison">
+          Conversations created
+        </span>
       </div>
 
       <div className="chart">
         <div className="chart-y-axis">
-          <span>100</span>
-          <span>75</span>
-          <span>50</span>
-          <span>25</span>
+          <span>{maxCount}</span>
+          <span>{Math.round(maxCount * 0.75)}</span>
+          <span>{Math.round(maxCount * 0.5)}</span>
+          <span>{Math.round(maxCount * 0.25)}</span>
           <span>0</span>
         </div>
 
@@ -216,28 +214,38 @@ function ActivityChart() {
           </div>
 
           <div className="chart-bars">
-            {bars.map((height, index) => (
-              <div
-                key={index}
-                className="chart-bar"
-                style={{ height: `${height}%`, opacity: 0.25 }}
-              />
-            ))}
+            {activity.map((item) => {
+              const count = item.conversations || 0
+              const height = count === 0
+                ? 0
+                : Math.max(4, (count / maxCount) * 100)
+
+              return (
+                <div
+                  key={item.date}
+                  className="chart-bar"
+                  title={`${item.date}: ${count} conversations`}
+                  style={{ height: `${height}%` }}
+                />
+              )
+            })}
           </div>
 
           <div className="chart-x-axis">
-            <span>—</span>
-            <span>—</span>
-            <span>—</span>
-            <span>—</span>
-            <span>—</span>
+            {activity.map((item) => (
+              <span key={item.date}>
+                {new Date(`${item.date}T00:00:00`).toLocaleDateString(
+                  'en-US',
+                  { weekday: 'short' }
+                )}
+              </span>
+            ))}
           </div>
         </div>
       </div>
     </div>
   )
 }
-
 
 function RecentConversations({
   conversations,
@@ -509,7 +517,6 @@ function RecentConversations({
   )
 }
 
-
 function ConversationDetails({
   conversation,
   loading,
@@ -569,12 +576,7 @@ function ConversationDetails({
         <div className="card-heading">
           <div>
             <h3>Conversation details</h3>
-            <p
-              style={{
-                overflowWrap: 'anywhere',
-                marginTop: '8px',
-              }}
-            >
+            <p style={{ overflowWrap: 'anywhere', marginTop: '8px' }}>
               ID: {conversation.id}
             </p>
           </div>
@@ -645,20 +647,8 @@ function ConversationDetails({
                     border: '1px solid #eeeef4',
                   }}
                 >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      marginBottom: '9px',
-                    }}
-                  >
-                    <strong
-                      style={{
-                        fontSize: '12px',
-                        color: isUser ? '#6d5ce8' : '#292940',
-                      }}
-                    >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '9px' }}>
+                    <strong style={{ fontSize: '12px', color: isUser ? '#6d5ce8' : '#292940' }}>
                       {roleLabel}
                     </strong>
                   </div>
@@ -684,7 +674,6 @@ function ConversationDetails({
   )
 }
 
-
 function App() {
   const [activePage, setActivePage] = useState('dashboard')
   const [conversations, setConversations] = useState([])
@@ -692,9 +681,12 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  const [dashboardStats, setDashboardStats] = useState(null)
+  const [statsLoading, setStatsLoading] = useState(true)
+  const [statsError, setStatsError] = useState('')
+
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
-
   const [currentPage, setCurrentPage] = useState(0)
 
   const [selectedConversation, setSelectedConversation] = useState(null)
@@ -707,7 +699,28 @@ function App() {
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
-  // Debounce search input and reset pagination
+  async function loadDashboardStats() {
+    setStatsLoading(true)
+    setStatsError('')
+
+    try {
+      const data = await getDashboardStats()
+      setDashboardStats(data)
+    } catch (err) {
+      setStatsError(err.message || 'Failed to load dashboard statistics.')
+    } finally {
+      setStatsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      loadDashboardStats()
+    }, 0)
+
+    return () => clearTimeout(timeout)
+  }, [])
+
   useEffect(() => {
     const timeout = setTimeout(() => {
       setDebouncedSearch(search.trim())
@@ -717,7 +730,6 @@ function App() {
     return () => clearTimeout(timeout)
   }, [search])
 
-  // Load conversations when search or page changes
   useEffect(() => {
     let isActive = true
 
@@ -771,6 +783,8 @@ function App() {
 
       setConversations(data.conversations || [])
       setTotal(data.total || 0)
+
+      await loadDashboardStats()
     } catch (err) {
       setError(err.message || 'Failed to load conversations.')
     } finally {
@@ -802,6 +816,8 @@ function App() {
       if (selectedConversation?.id === conversationId) {
         closeConversation()
       }
+
+      await loadDashboardStats()
 
       if (currentPage >= updatedTotalPages) {
         setCurrentPage(updatedTotalPages - 1)
@@ -849,45 +865,39 @@ function App() {
 
   function changePage(newPage) {
     if (newPage < 0 || newPage >= totalPages) return
-
     setCurrentPage(newPage)
   }
-
-  const totalMessages = conversations.reduce(
-    (sum, conversation) => sum + (conversation.total_messages || 0),
-    0
-  )
 
   const stats = [
     {
       label: 'Total conversations',
-      value: total.toLocaleString(),
+      value: statsLoading ? '...' : (dashboardStats?.total_conversations ?? 0).toLocaleString(),
       change: 'Live',
-      note: 'Matching database results',
+      note: 'All conversations',
       icon: 'chat',
       color: 'purple',
     },
     {
-      label: 'Loaded conversations',
-      value: conversations.length.toString(),
+      label: 'Total messages',
+      value: statsLoading ? '...' : (dashboardStats?.total_messages ?? 0).toLocaleString(),
       change: 'Live',
-      note: `Page ${currentPage + 1} of ${totalPages}`,
+      note: 'Across all conversations',
       icon: 'inbox',
       color: 'blue',
     },
     {
-      label: 'Messages loaded',
-      value: totalMessages.toLocaleString(),
-      change: 'Live',
-      note: 'Current page',
+      label: 'Conversations today',
+      value: statsLoading ? '...' : (dashboardStats?.conversations_today ?? 0).toLocaleString(),
+      change: 'Today',
+      note: 'Created today',
       icon: 'check',
       color: 'green',
     },
     {
-      label: 'Average response',
-      value: '—',
-      change: 'N/A',
-      note: 'Not available yet',
+      label: 'Active conversations',
+      value: statsLoading ? '...' : (dashboardStats?.active_conversations ?? 0).toLocaleString(),
+      change: 'Last 24h',
+      note: 'Recently updated',
       icon: 'clock',
       color: 'orange',
     },
@@ -903,7 +913,7 @@ function App() {
   return (
     <div className="app-layout">
       <Sidebar
-        total={total}
+        total={dashboardStats?.total_conversations ?? total}
         activePage={activePage}
         onNavigate={(page) => {
           if (page === 'ai-assistant' && assistantConversationId === null) {
@@ -965,7 +975,13 @@ function App() {
                   <p>Here's what's happening with your support team today.</p>
                 </div>
 
-                <button className="new-conversation" onClick={loadConversations}>
+                <button
+                  className="new-conversation"
+                  onClick={() => {
+                    loadConversations()
+                    loadDashboardStats()
+                  }}
+                >
                   <span>↻</span> Refresh data
                 </button>
               </section>
@@ -998,6 +1014,35 @@ function App() {
                 </div>
               )}
 
+              {statsError && (
+                <div
+                  role="alert"
+                  style={{
+                    marginBottom: '16px',
+                    padding: '12px 16px',
+                    borderRadius: '8px',
+                    background: '#fff5f5',
+                    color: '#c34f5d',
+                    fontSize: '13px',
+                  }}
+                >
+                  Statistics: {statsError}
+                  <button
+                    onClick={loadDashboardStats}
+                    style={{
+                      marginLeft: '12px',
+                      border: 'none',
+                      background: 'transparent',
+                      color: 'inherit',
+                      cursor: 'pointer',
+                      fontWeight: 600,
+                    }}
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
               <section className="stats-grid">
                 {stats.map((stat) => (
                   <StatCard key={stat.label} stat={stat} />
@@ -1005,7 +1050,9 @@ function App() {
               </section>
 
               <section className="overview-grid">
-                <ActivityChart />
+                <ActivityChart
+                  activity={dashboardStats?.activity_last_7_days || []}
+                />
 
                 <div className="performance-card">
                   <div className="card-heading">
@@ -1042,7 +1089,7 @@ function App() {
 
                   <div className="performance-footer">
                     <Icon name="check" size={16} />
-                    Analytics will be connected later
+                    Resolution tracking is not available yet
                   </div>
                 </div>
               </section>

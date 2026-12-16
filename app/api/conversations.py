@@ -92,6 +92,36 @@ def get_conversations(
 
 
 @router.get(
+    "/conversations/stats",
+    tags=["Conversations"],
+    summary="Get dashboard statistics",
+    description="""
+Retrieve dashboard statistics for the authenticated user.
+
+Includes total conversations, total messages,
+conversations created today, active conversations,
+and activity over the last seven days.
+
+JWT authentication is required.
+""",
+    responses={
+        200: {
+            "description": "Dashboard statistics retrieved successfully."
+        },
+        401: {
+            "description": "Authentication required or token is invalid."
+        }
+    }
+)
+def get_conversation_stats(
+    current_user: dict = Depends(get_current_user)
+):
+    return conversation_service.get_dashboard_stats(
+        user_id=current_user["id"]
+    )
+
+
+@router.get(
     "/conversations/{conversation_id}",
     response_model=ConversationDetailResponse,
     tags=["Conversations"],

@@ -1,7 +1,7 @@
 import sqlite3
 
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 
 class ConversationService:
@@ -339,6 +339,102 @@ class ConversationService:
             ).fetchone()
 
         return result[0]
+
+    def get_dashboard_stats(self, user_id: str) -> dict:
+
+        now = datetime.now(timezone.utc)
+        today = now.date()
+
+        active_since = (
+            now - timedelta(hours=24)
+        ).isoformat()
+
+        first_day = today - timedelta(days=6)
+
+        with self._get_connection() as connection:
+
+            total_conversations = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM conversations
+                WHERE user_id = ?
+                """,
+                (user_id,)
+            ).fetchone()[0]
+
+            total_messages = connection.execute(
+                """
+                SELECT COUNT(messages.id)
+                FROM messages
+                INNER JOIN conversations
+                    ON conversations.id = messages.conversation_id
+                WHERE conversations.user_id = ?
+                """,
+                (user_id,)
+            ).fetchone()[0]
+
+            conversations_today = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM conversations
+                WHERE user_id = ?
+                  AND substr(created_at, 1, 10) = ?
+                """,
+                (user_id, today.isoformat())
+            ).fetchone()[0]
+
+            active_conversations = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM conversations
+                WHERE user_id = ?
+                  AND updated_at >= ?
+                """,
+                (user_id, active_since)
+            ).fetchone()[0]
+
+            activity_rows = connection.execute(
+                """
+                SELECT
+                    substr(created_at, 1, 10) AS activity_date,
+                    COUNT(*) AS conversation_count
+                FROM conversations
+                WHERE user_id = ?
+                  AND created_at >= ?
+                GROUP BY activity_date
+                ORDER BY activity_date
+                """,
+                (user_id, first_day.isoformat())
+            ).fetchall()
+
+        activity_by_date = {
+            row[0]: row[1]
+            for row in activity_rows
+        }
+
+        activity = [
+            {
+                "date": (
+                    first_day + timedelta(days=day)
+                ).isoformat(),
+
+                "conversations": activity_by_date.get(
+                    (
+                        first_day + timedelta(days=day)
+                    ).isoformat(),
+                    0
+                )
+            }
+            for day in range(7)
+        ]
+
+        return {
+            "total_conversations": total_conversations,
+            "total_messages": total_messages,
+            "conversations_today": conversations_today,
+            "active_conversations": active_conversations,
+            "activity_last_7_days": activity
+        }
 
     def delete_conversation(
         self,
