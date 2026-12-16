@@ -8,6 +8,9 @@ import {
 import ChatAssistant from './ChatAssistant.jsx'
 
 
+const PAGE_SIZE = 20
+
+
 function formatDate(dateString) {
   if (!dateString) return 'Unknown'
 
@@ -247,7 +250,13 @@ function RecentConversations({
   search,
   onSearchChange,
   total,
+  currentPage,
+  totalPages,
+  onPageChange,
 }) {
+  const firstItem = total === 0 ? 0 : (currentPage * PAGE_SIZE) + 1
+  const lastItem = Math.min((currentPage + 1) * PAGE_SIZE, total)
+
   return (
     <div className="conversations-card" id="conversations">
       <div className="card-heading" style={{ flexWrap: 'wrap', gap: '16px' }}>
@@ -434,6 +443,66 @@ function RecentConversations({
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {!loading && !error && total > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '14px',
+            padding: '18px 20px',
+            borderTop: '1px solid #eeeef4',
+          }}
+        >
+          <span style={{ fontSize: '12px', color: '#85879a' }}>
+            Showing {firstItem}–{lastItem} of {total} conversations
+          </span>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <button
+              type="button"
+              onClick={() => onPageChange(currentPage - 1)}
+              disabled={currentPage === 0}
+              style={{
+                padding: '8px 13px',
+                border: '1px solid #e9e9f1',
+                borderRadius: '7px',
+                background: currentPage === 0 ? '#f7f7fa' : '#fff',
+                color: currentPage === 0 ? '#b7b7c4' : '#45465c',
+                cursor: currentPage === 0 ? 'not-allowed' : 'pointer',
+                fontSize: '12px',
+                fontWeight: 600,
+              }}
+            >
+              ← Previous
+            </button>
+
+            <span style={{ fontSize: '12px', color: '#45465c', whiteSpace: 'nowrap' }}>
+              Page {currentPage + 1} of {totalPages}
+            </span>
+
+            <button
+              type="button"
+              onClick={() => onPageChange(currentPage + 1)}
+              disabled={currentPage >= totalPages - 1}
+              style={{
+                padding: '8px 13px',
+                border: '1px solid #e9e9f1',
+                borderRadius: '7px',
+                background: currentPage >= totalPages - 1 ? '#f7f7fa' : '#fff',
+                color: currentPage >= totalPages - 1 ? '#b7b7c4' : '#45465c',
+                cursor: currentPage >= totalPages - 1 ? 'not-allowed' : 'pointer',
+                fontSize: '12px',
+                fontWeight: 600,
+              }}
+            >
+              Next →
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -626,6 +695,8 @@ function App() {
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
 
+  const [currentPage, setCurrentPage] = useState(0)
+
   const [selectedConversation, setSelectedConversation] = useState(null)
   const [conversationLoading, setConversationLoading] = useState(false)
   const [conversationError, setConversationError] = useState('')
@@ -634,16 +705,19 @@ function App() {
   const [deletingConversationId, setDeletingConversationId] = useState(null)
   const [deletionError, setDeletionError] = useState('')
 
-  // Debounce search input
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+
+  // Debounce search input and reset pagination
   useEffect(() => {
     const timeout = setTimeout(() => {
       setDebouncedSearch(search.trim())
+      setCurrentPage(0)
     }, 350)
 
     return () => clearTimeout(timeout)
   }, [search])
 
-  // Load conversations whenever the search query changes
+  // Load conversations when search or page changes
   useEffect(() => {
     let isActive = true
 
@@ -652,7 +726,13 @@ function App() {
       setError('')
 
       try {
-        const data = await getConversations(20, 0, debouncedSearch)
+        const offset = currentPage * PAGE_SIZE
+
+        const data = await getConversations(
+          PAGE_SIZE,
+          offset,
+          debouncedSearch
+        )
 
         if (isActive) {
           setConversations(data.conversations || [])
@@ -674,14 +754,20 @@ function App() {
     return () => {
       isActive = false
     }
-  }, [debouncedSearch])
+  }, [debouncedSearch, currentPage])
 
   async function loadConversations() {
     setLoading(true)
     setError('')
 
     try {
-      const data = await getConversations(20, 0, debouncedSearch)
+      const offset = currentPage * PAGE_SIZE
+
+      const data = await getConversations(
+        PAGE_SIZE,
+        offset,
+        debouncedSearch
+      )
 
       setConversations(data.conversations || [])
       setTotal(data.total || 0)
@@ -705,17 +791,23 @@ function App() {
     try {
       await deleteConversation(conversationId)
 
-      setConversations((current) =>
-        current.filter((conversation) => conversation.id !== conversationId)
+      const updatedTotal = Math.max(0, total - 1)
+      const updatedTotalPages = Math.max(
+        1,
+        Math.ceil(updatedTotal / PAGE_SIZE)
       )
 
-      setTotal((current) => Math.max(0, current - 1))
+      setTotal(updatedTotal)
 
       if (selectedConversation?.id === conversationId) {
         closeConversation()
       }
 
-      await loadConversations()
+      if (currentPage >= updatedTotalPages) {
+        setCurrentPage(updatedTotalPages - 1)
+      } else {
+        await loadConversations()
+      }
     } catch (err) {
       setDeletionError(err.message || 'Failed to delete conversation.')
     } finally {
@@ -755,6 +847,12 @@ function App() {
     setAssistantConversationId(null)
   }
 
+  function changePage(newPage) {
+    if (newPage < 0 || newPage >= totalPages) return
+
+    setCurrentPage(newPage)
+  }
+
   const totalMessages = conversations.reduce(
     (sum, conversation) => sum + (conversation.total_messages || 0),
     0
@@ -765,7 +863,7 @@ function App() {
       label: 'Total conversations',
       value: total.toLocaleString(),
       change: 'Live',
-      note: 'From database',
+      note: 'Matching database results',
       icon: 'chat',
       color: 'purple',
     },
@@ -773,7 +871,7 @@ function App() {
       label: 'Loaded conversations',
       value: conversations.length.toString(),
       change: 'Live',
-      note: 'Current results',
+      note: `Page ${currentPage + 1} of ${totalPages}`,
       icon: 'inbox',
       color: 'blue',
     },
@@ -781,7 +879,7 @@ function App() {
       label: 'Messages loaded',
       value: totalMessages.toLocaleString(),
       change: 'Live',
-      note: 'Current results',
+      note: 'Current page',
       icon: 'check',
       color: 'green',
     },
@@ -961,6 +1059,9 @@ function App() {
                   search={search}
                   onSearchChange={setSearch}
                   total={total}
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  onPageChange={changePage}
                 />
               </section>
 
