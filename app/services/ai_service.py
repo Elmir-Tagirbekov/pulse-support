@@ -39,6 +39,17 @@ def _convert_gemini_error(error: errors.APIError) -> AIServiceError:
     )
 
 
+def _validate_answer(answer: str | None) -> str:
+
+    if not isinstance(answer, str) or not answer.strip():
+        raise AIServiceError(
+            "AI service returned an empty response.",
+            status_code=502
+        )
+
+    return answer.strip()
+
+
 def _generate_answer(message: str, history: list[dict]) -> str:
 
     try:
@@ -49,31 +60,25 @@ def _generate_answer(message: str, history: list[dict]) -> str:
             history=history
         )
 
-        if not answer:
-            raise AIServiceError(
-                "AI service returned an empty response.",
-                status_code=502
-            )
-
-        return answer
+        return _validate_answer(answer)
 
     except AIServiceError:
         raise
 
     except errors.APIError as error:
-        raise _convert_gemini_error(error)
+        raise _convert_gemini_error(error) from error
 
-    except ValueError:
+    except ValueError as error:
         raise AIServiceError(
             "Gemini service is not configured.",
             status_code=503
-        )
+        ) from error
 
-    except Exception:
+    except Exception as error:
         raise AIServiceError(
             "An unexpected error occurred in the AI service.",
             status_code=500
-        )
+        ) from error
 
 
 def generate_response(
@@ -109,17 +114,17 @@ def generate_response(
     except AIServiceError:
         raise
 
-    except PermissionError:
+    except PermissionError as error:
         raise AIServiceError(
             "Conversation not found.",
             status_code=404
-        )
+        ) from error
 
-    except Exception:
+    except Exception as error:
         raise AIServiceError(
             "An unexpected error occurred in the AI service.",
             status_code=500
-        )
+        ) from error
 
 
 def generate_response_stream(
@@ -142,17 +147,11 @@ def generate_response_stream(
             history=history
         ):
 
-            if chunk:
+            if isinstance(chunk, str) and chunk:
                 answer_parts.append(chunk)
                 yield chunk
 
-        answer = "".join(answer_parts)
-
-        if not answer:
-            raise AIServiceError(
-                "AI service returned an empty response.",
-                status_code=502
-            )
+        answer = _validate_answer("".join(answer_parts))
 
         conversation_service.add_message(
             conversation_id,
@@ -171,26 +170,26 @@ def generate_response_stream(
     except AIServiceError:
         raise
 
-    except PermissionError:
+    except PermissionError as error:
         raise AIServiceError(
             "Conversation not found.",
             status_code=404
-        )
+        ) from error
 
     except errors.APIError as error:
-        raise _convert_gemini_error(error)
+        raise _convert_gemini_error(error) from error
 
-    except ValueError:
+    except ValueError as error:
         raise AIServiceError(
             "Gemini service is not configured.",
             status_code=503
-        )
+        ) from error
 
-    except Exception:
+    except Exception as error:
         raise AIServiceError(
             "An unexpected error occurred in the AI service.",
             status_code=500
-        )
+        ) from error
 
 
 def regenerate_response(
@@ -234,14 +233,14 @@ def regenerate_response(
     except AIServiceError:
         raise
 
-    except PermissionError:
+    except PermissionError as error:
         raise AIServiceError(
             "Conversation not found.",
             status_code=404
-        )
+        ) from error
 
-    except Exception:
+    except Exception as error:
         raise AIServiceError(
             "An unexpected error occurred in the AI service.",
             status_code=500
-        )
+        ) from error

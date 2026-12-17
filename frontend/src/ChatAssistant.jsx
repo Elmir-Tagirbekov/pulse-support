@@ -23,6 +23,9 @@ export default function ChatAssistant({
   const inputRef = useRef(null)
   const editInputRef = useRef(null)
 
+  const activeControllerRef = useRef(null)
+  const activeRequestRef = useRef(false)
+
   useEffect(() => {
     let cancelled = false
 
@@ -69,6 +72,13 @@ export default function ChatAssistant({
     }
   }, [initialConversationId])
 
+  // Abort an active request when the component unmounts.
+  useEffect(() => {
+    return () => {
+      activeControllerRef.current?.abort()
+    }
+  }, [])
+
   // Scroll only the messages container.
   useEffect(() => {
     const container = messagesContainerRef.current
@@ -90,15 +100,34 @@ export default function ChatAssistant({
     return conversation
   }
 
+  function stopGeneration() {
+    if (!activeControllerRef.current) return
+
+    activeControllerRef.current.abort()
+    activeControllerRef.current = null
+  }
+
   async function handleSend(event) {
     event.preventDefault()
 
     const message = input.trim()
 
-    if (!message || loading || editingMessageId !== null) return
+    if (
+      !message ||
+      activeRequestRef.current ||
+      loading ||
+      editingMessageId !== null
+    ) {
+      return
+    }
 
     const temporaryUserId = `temporary-user-${Date.now()}`
     const temporaryAssistantId = `temporary-assistant-${Date.now()}`
+
+    const controller = new AbortController()
+
+    activeControllerRef.current = controller
+    activeRequestRef.current = true
 
     setInput('')
     setError('')
@@ -124,6 +153,8 @@ export default function ChatAssistant({
         message,
         conversationId,
         (chunk) => {
+          if (controller.signal.aborted) return
+
           setMessages((previous) =>
             previous.map((item) =>
               item.id === temporaryAssistantId
@@ -134,8 +165,11 @@ export default function ChatAssistant({
                 : item
             )
           )
-        }
+        },
+        controller.signal
       )
+
+      if (controller.signal.aborted) return
 
       await refreshConversation(response.conversation_id)
 
@@ -143,6 +177,10 @@ export default function ChatAssistant({
         await onConversationUpdated()
       }
     } catch (err) {
+      const wasAborted =
+        controller.signal.aborted ||
+        err.name === 'AbortError'
+
       setMessages((previous) =>
         previous.filter(
           (item) =>
@@ -152,10 +190,21 @@ export default function ChatAssistant({
       )
 
       setInput(message)
-      setError(err.message || 'Failed to get AI response.')
+
+      if (wasAborted) {
+        setError('Generation stopped. You can send your message again.')
+      } else {
+        setError(err.message || 'Failed to get AI response.')
+      }
     } finally {
+      if (activeControllerRef.current === controller) {
+        activeControllerRef.current = null
+      }
+
+      activeRequestRef.current = false
       setLoading(false)
       setStreamingMessageId(null)
+
       inputRef.current?.focus({ preventScroll: true })
     }
   }
@@ -185,6 +234,7 @@ export default function ChatAssistant({
 
     if (
       !newMessage ||
+      activeRequestRef.current ||
       loading ||
       editingMessageId === null ||
       !conversationId
@@ -192,6 +242,7 @@ export default function ChatAssistant({
       return
     }
 
+    activeRequestRef.current = true
     setLoading(true)
     setError('')
 
@@ -213,12 +264,13 @@ export default function ChatAssistant({
     } catch (err) {
       setError(err.message || 'Failed to regenerate AI response.')
     } finally {
+      activeRequestRef.current = false
       setLoading(false)
     }
   }
 
   function startNewConversation() {
-    if (loading) return
+    if (activeRequestRef.current || loading) return
 
     setMessages([])
     setConversationId(null)
@@ -334,6 +386,22 @@ export default function ChatAssistant({
             cursor: not-allowed;
           }
 
+          .pulse-stop-button {
+            border: 1px solid #f0cbd0;
+            background: #fff0f1;
+            color: #d45b6b;
+            border-radius: 8px;
+            padding: 9px 14px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+          }
+
+          .pulse-stop-button:hover {
+            background: #ffe1e4;
+          }
+
           @media (prefers-reduced-motion: reduce) {
             .pulse-message,
             .pulse-typing-dot,
@@ -366,13 +434,25 @@ export default function ChatAssistant({
           </p>
         </div>
 
-        <button
-          className="new-conversation"
-          onClick={startNewConversation}
-          disabled={loading}
-        >
-          + New conversation
-        </button>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          {loading && streamingMessageId && (
+            <button
+              type="button"
+              className="pulse-stop-button"
+              onClick={stopGeneration}
+            >
+              ■ Stop generation
+            </button>
+          )}
+
+          <button
+            className="new-conversation"
+            onClick={startNewConversation}
+            disabled={loading}
+          >
+            + New conversation
+          </button>
+        </div>
       </div>
 
       <div
@@ -738,24 +818,40 @@ export default function ChatAssistant({
             }}
           />
 
-          <button
-            type="submit"
-            disabled={loading || !input.trim() || editingMessageId !== null}
-            style={{
-              height: '48px',
-              padding: '0 22px',
-              border: 'none',
-              borderRadius: '10px',
-              background: '#6d5ce8',
-              color: '#fff',
-              fontWeight: '600',
-              cursor: loading || !input.trim() ? 'not-allowed' : 'pointer',
-              opacity: loading || !input.trim() ? 0.6 : 1,
-              transition: 'opacity 0.2s',
-            }}
-          >
-            {loading ? 'Sending...' : 'Send ↑'}
-          </button>
+          {loading && streamingMessageId ? (
+            <button
+              type="button"
+              className="pulse-stop-button"
+              onClick={stopGeneration}
+              style={{ height: '48px', whiteSpace: 'nowrap' }}
+            >
+              ■ Stop
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={
+                loading ||
+                !input.trim() ||
+                editingMessageId !== null
+              }
+              style={{
+                height: '48px',
+                padding: '0 22px',
+                border: 'none',
+                borderRadius: '10px',
+                background: '#6d5ce8',
+                color: '#fff',
+                fontWeight: '600',
+                cursor:
+                  loading || !input.trim() ? 'not-allowed' : 'pointer',
+                opacity: loading || !input.trim() ? 0.6 : 1,
+                transition: 'opacity 0.2s',
+              }}
+            >
+              {loading ? 'Sending...' : 'Send ↑'}
+            </button>
+          )}
         </form>
       </div>
 

@@ -1,31 +1,40 @@
 import json
+import logging
+from collections.abc import Iterator
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from app.core.limiter import limiter
-
 from app.schemas.chat import (
     ChatRequest,
     ChatResponse,
     ConversationHistoryResponse,
     MessageResponse
 )
-
 from app.api.auth import get_current_user
-
 from app.services.ai_service import (
     generate_response,
     generate_response_stream,
     regenerate_response,
     AIServiceError
 )
-
 from app.services.conversation_service import conversation_service
 
 
 router = APIRouter()
+
+logger = logging.getLogger(__name__)
+
+
+def _sse_event(event_name: str, data: dict) -> str:
+    payload = json.dumps(
+        data,
+        ensure_ascii=False
+    )
+
+    return f"event: {event_name}\ndata: {payload}\n\n"
 
 
 @router.post(
@@ -78,7 +87,7 @@ def chat(
         raise HTTPException(
             status_code=error.status_code,
             detail=str(error)
-        )
+        ) from error
 
 
 @router.post(
@@ -111,7 +120,7 @@ def chat_stream(
                 detail="Conversation not found"
             )
 
-    def event_stream():
+    def event_stream() -> Iterator[str]:
 
         try:
 
@@ -121,43 +130,55 @@ def chat_stream(
                 user_id=user_id
             ):
 
-                event_data = json.dumps(
-                    {"text": chunk},
-                    ensure_ascii=False
+                yield _sse_event(
+                    "token",
+                    {"text": chunk}
                 )
 
-                yield f"event: token\ndata: {event_data}\n\n"
-
-            done_data = json.dumps({
-                "conversation_id": conversation_id
-            })
-
-            yield f"event: done\ndata: {done_data}\n\n"
+            yield _sse_event(
+                "done",
+                {"conversation_id": conversation_id}
+            )
 
         except AIServiceError as error:
 
-            error_data = json.dumps({
-                "detail": str(error),
-                "status_code": error.status_code
-            }, ensure_ascii=False)
+            logger.warning(
+                "AI streaming error: %s",
+                error
+            )
 
-            yield f"event: error\ndata: {error_data}\n\n"
+            yield _sse_event(
+                "error",
+                {
+                    "detail": str(error),
+                    "status_code": error.status_code
+                }
+            )
 
         except Exception:
 
-            error_data = json.dumps({
-                "detail": "An unexpected error occurred while generating the response.",
-                "status_code": 500
-            })
+            logger.exception(
+                "Unexpected error during AI streaming"
+            )
 
-            yield f"event: error\ndata: {error_data}\n\n"
+            yield _sse_event(
+                "error",
+                {
+                    "detail": (
+                        "An unexpected error occurred "
+                        "while generating the response."
+                    ),
+                    "status_code": 500
+                }
+            )
 
     return StreamingResponse(
         event_stream(),
         media_type="text/event-stream",
         headers={
-            "Cache-Control": "no-cache",
-            "X-Accel-Buffering": "no"
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive"
         }
     )
 
@@ -208,7 +229,7 @@ def regenerate_chat_message(
         raise HTTPException(
             status_code=error.status_code,
             detail=str(error)
-        )
+        ) from error
 
 
 @router.get(
