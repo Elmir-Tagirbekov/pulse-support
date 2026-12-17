@@ -11,18 +11,9 @@ class AIServiceError(Exception):
         self.status_code = status_code
 
 
-def generate_response(
-    message: str,
-    conversation_id: str,
-    user_id: str
-) -> str:
+def _generate_answer(message: str, history: list[dict]) -> str:
 
     try:
-        history = conversation_service.get_history(
-            conversation_id,
-            user_id
-        )
-
         agent = SupportAgent()
 
         answer = agent.get_response(
@@ -36,30 +27,10 @@ def generate_response(
                 status_code=502
             )
 
-        conversation_service.add_message(
-            conversation_id,
-            user_id,
-            "user",
-            message
-        )
-
-        conversation_service.add_message(
-            conversation_id,
-            user_id,
-            "assistant",
-            answer
-        )
-
         return answer
 
     except AIServiceError:
         raise
-
-    except PermissionError:
-        raise AIServiceError(
-            "Conversation not found.",
-            status_code=404
-        )
 
     except errors.APIError as error:
 
@@ -90,6 +61,106 @@ def generate_response(
         raise AIServiceError(
             "Gemini service is not configured.",
             status_code=503
+        )
+
+    except Exception:
+        raise AIServiceError(
+            "An unexpected error occurred in the AI service.",
+            status_code=500
+        )
+
+
+def generate_response(
+    message: str,
+    conversation_id: str,
+    user_id: str
+) -> str:
+
+    try:
+        history = conversation_service.get_history(
+            conversation_id,
+            user_id
+        )
+
+        answer = _generate_answer(message, history)
+
+        conversation_service.add_message(
+            conversation_id,
+            user_id,
+            "user",
+            message
+        )
+
+        conversation_service.add_message(
+            conversation_id,
+            user_id,
+            "assistant",
+            answer
+        )
+
+        return answer
+
+    except AIServiceError:
+        raise
+
+    except PermissionError:
+        raise AIServiceError(
+            "Conversation not found.",
+            status_code=404
+        )
+
+    except Exception:
+        raise AIServiceError(
+            "An unexpected error occurred in the AI service.",
+            status_code=500
+        )
+
+
+def regenerate_response(
+    message: str,
+    conversation_id: str,
+    message_id: int,
+    user_id: str
+) -> str:
+
+    try:
+        history = conversation_service.get_history_before_message(
+            conversation_id,
+            user_id,
+            message_id
+        )
+
+        if history is None:
+            raise AIServiceError(
+                "Message not found or cannot be edited.",
+                status_code=404
+            )
+
+        answer = _generate_answer(message, history)
+
+        updated = conversation_service.replace_user_message(
+            conversation_id=conversation_id,
+            user_id=user_id,
+            message_id=message_id,
+            new_content=message,
+            assistant_answer=answer
+        )
+
+        if not updated:
+            raise AIServiceError(
+                "Message not found or cannot be edited.",
+                status_code=404
+            )
+
+        return answer
+
+    except AIServiceError:
+        raise
+
+    except PermissionError:
+        raise AIServiceError(
+            "Conversation not found.",
+            status_code=404
         )
 
     except Exception:

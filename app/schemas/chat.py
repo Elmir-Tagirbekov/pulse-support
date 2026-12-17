@@ -22,7 +22,6 @@ class ChatRequest(BaseModel):
     @field_validator("message")
     @classmethod
     def validate_message(cls, value: str) -> str:
-
         value = value.strip()
 
         if not value:
@@ -69,6 +68,11 @@ class ChatResponse(BaseModel):
 
 
 class MessageResponse(BaseModel):
+    id: int | None = Field(
+        default=None,
+        description="Unique message identifier. None when not available."
+    )
+
     role: str = Field(
         description="Message sender role: user or assistant."
     )

@@ -180,6 +180,121 @@ class ConversationService:
             for row in rows
         ]
 
+    def get_history_before_message(
+        self,
+        conversation_id: str,
+        user_id: str,
+        message_id: int
+    ) -> list[dict] | None:
+
+        with self._get_connection() as connection:
+
+            target = connection.execute(
+                """
+                SELECT messages.role
+                FROM messages
+                INNER JOIN conversations
+                    ON conversations.id = messages.conversation_id
+                WHERE messages.id = ?
+                  AND messages.conversation_id = ?
+                  AND conversations.user_id = ?
+                """,
+                (message_id, conversation_id, user_id)
+            ).fetchone()
+
+            if target is None or target[0] != "user":
+                return None
+
+            rows = connection.execute(
+                """
+                SELECT role, content
+                FROM messages
+                WHERE conversation_id = ?
+                  AND id < ?
+                ORDER BY id
+                """,
+                (conversation_id, message_id)
+            ).fetchall()
+
+        return [
+            {
+                "role": row[0],
+                "content": row[1]
+            }
+            for row in rows
+        ]
+
+    def replace_user_message(
+        self,
+        conversation_id: str,
+        user_id: str,
+        message_id: int,
+        new_content: str,
+        assistant_answer: str
+    ) -> bool:
+
+        now = datetime.now(timezone.utc).isoformat()
+
+        with self._get_connection() as connection:
+
+            target = connection.execute(
+                """
+                SELECT messages.role
+                FROM messages
+                INNER JOIN conversations
+                    ON conversations.id = messages.conversation_id
+                WHERE messages.id = ?
+                  AND messages.conversation_id = ?
+                  AND conversations.user_id = ?
+                """,
+                (message_id, conversation_id, user_id)
+            ).fetchone()
+
+            if target is None or target[0] != "user":
+                return False
+
+            connection.execute(
+                """
+                UPDATE messages
+                SET content = ?
+                WHERE id = ?
+                  AND conversation_id = ?
+                """,
+                (new_content, message_id, conversation_id)
+            )
+
+            connection.execute(
+                """
+                DELETE FROM messages
+                WHERE conversation_id = ?
+                  AND id > ?
+                """,
+                (conversation_id, message_id)
+            )
+
+            connection.execute(
+                """
+                INSERT INTO messages (
+                    conversation_id,
+                    role,
+                    content
+                )
+                VALUES (?, ?, ?)
+                """,
+                (conversation_id, "assistant", assistant_answer)
+            )
+
+            connection.execute(
+                """
+                UPDATE conversations
+                SET updated_at = ?
+                WHERE id = ? AND user_id = ?
+                """,
+                (now, conversation_id, user_id)
+            )
+
+        return True
+
     def get_conversation(
         self,
         conversation_id: str,
@@ -202,7 +317,7 @@ class ConversationService:
 
             messages = connection.execute(
                 """
-                SELECT role, content
+                SELECT id, role, content
                 FROM messages
                 WHERE conversation_id = ?
                 ORDER BY id
@@ -216,8 +331,9 @@ class ConversationService:
             "updated_at": conversation[2],
             "messages": [
                 {
-                    "role": message[0],
-                    "content": message[1]
+                    "id": message[0],
+                    "role": message[1],
+                    "content": message[2]
                 }
                 for message in messages
             ],

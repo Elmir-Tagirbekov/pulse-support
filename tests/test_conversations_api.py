@@ -227,15 +227,18 @@ def test_get_conversation_by_id(monkeypatch, tmp_path, authenticated_user):
     assert data["total_messages"] == 2
     assert len(data["messages"]) == 2
 
-    assert data["messages"][0] == {
-        "role": "user",
-        "content": "Hello"
-    }
+    first_message = data["messages"][0]
+    second_message = data["messages"][1]
 
-    assert data["messages"][1] == {
-        "role": "assistant",
-        "content": "Hello! How can I help?"
-    }
+    assert first_message["id"] is not None
+    assert first_message["role"] == "user"
+    assert first_message["content"] == "Hello"
+
+    assert second_message["id"] is not None
+    assert second_message["role"] == "assistant"
+    assert second_message["content"] == "Hello! How can I help?"
+
+    assert first_message["id"] != second_message["id"]
 
     assert data["created_at"]
     assert data["updated_at"]

@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { getConversation, sendMessage } from './api.js'
+import {
+  getConversation,
+  sendMessage,
+  regenerateMessage,
+} from './api.js'
 
 export default function ChatAssistant({
   onConversationUpdated,
@@ -11,9 +15,12 @@ export default function ChatAssistant({
   const [conversationId, setConversationId] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [editingMessageId, setEditingMessageId] = useState(null)
+  const [editInput, setEditInput] = useState('')
 
   const messagesContainerRef = useRef(null)
   const inputRef = useRef(null)
+  const editInputRef = useRef(null)
 
   useEffect(() => {
     let cancelled = false
@@ -24,12 +31,16 @@ export default function ChatAssistant({
         setConversationId(null)
         setError('')
         setLoading(false)
+        setEditingMessageId(null)
+        setEditInput('')
         return
       }
 
       setLoading(true)
       setError('')
       setMessages([])
+      setEditingMessageId(null)
+      setEditInput('')
 
       try {
         const conversation = await getConversation(initialConversationId)
@@ -68,40 +79,30 @@ export default function ChatAssistant({
     })
   }, [messages, loading])
 
+  async function refreshConversation(id) {
+    const conversation = await getConversation(id)
+
+    setConversationId(conversation.id)
+    setMessages(conversation.messages || [])
+
+    return conversation
+  }
+
   async function handleSend(event) {
     event.preventDefault()
 
     const message = input.trim()
 
-    if (!message || loading) return
+    if (!message || loading || editingMessageId !== null) return
 
     setInput('')
     setError('')
-
-    setMessages((previous) => [
-      ...previous,
-      {
-        id: `user-${Date.now()}`,
-        role: 'user',
-        content: message,
-      },
-    ])
-
     setLoading(true)
 
     try {
       const response = await sendMessage(message, conversationId)
 
-      setConversationId(response.conversation_id)
-
-      setMessages((previous) => [
-        ...previous,
-        {
-          id: `assistant-${Date.now()}`,
-          role: 'assistant',
-          content: response.answer,
-        },
-      ])
+      await refreshConversation(response.conversation_id)
 
       if (onConversationUpdated) {
         await onConversationUpdated()
@@ -114,6 +115,63 @@ export default function ChatAssistant({
     }
   }
 
+  function startEditing(message) {
+    if (loading || !Number.isInteger(message.id)) return
+
+    setEditingMessageId(message.id)
+    setEditInput(message.content)
+    setError('')
+
+    requestAnimationFrame(() => {
+      editInputRef.current?.focus({ preventScroll: true })
+    })
+  }
+
+  function cancelEditing() {
+    setEditingMessageId(null)
+    setEditInput('')
+    setError('')
+  }
+
+  async function handleRegenerate(event) {
+    event.preventDefault()
+
+    const newMessage = editInput.trim()
+
+    if (
+      !newMessage ||
+      loading ||
+      editingMessageId === null ||
+      !conversationId
+    ) {
+      return
+    }
+
+    setLoading(true)
+    setError('')
+
+    try {
+      await regenerateMessage(
+        conversationId,
+        editingMessageId,
+        newMessage
+      )
+
+      await refreshConversation(conversationId)
+
+      setEditingMessageId(null)
+      setEditInput('')
+
+      if (onConversationUpdated) {
+        await onConversationUpdated()
+      }
+    } catch (err) {
+      setError(err.message || 'Failed to regenerate AI response.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   function startNewConversation() {
     if (loading) return
 
@@ -121,6 +179,8 @@ export default function ChatAssistant({
     setConversationId(null)
     setInput('')
     setError('')
+    setEditingMessageId(null)
+    setEditInput('')
 
     if (onClearConversation) {
       onClearConversation()
@@ -175,9 +235,38 @@ export default function ChatAssistant({
             animation-delay: 0.3s;
           }
 
-          .pulse-chat-input:focus {
+          .pulse-chat-input:focus,
+          .pulse-edit-input:focus {
             border-color: #8b7ce9 !important;
             box-shadow: 0 0 0 3px rgba(109, 92, 232, 0.09);
+          }
+
+          .pulse-edit-button {
+            border: none;
+            background: transparent;
+            color: #8b7ce9;
+            font-size: 11px;
+            cursor: pointer;
+            padding: 4px 0;
+          }
+
+          .pulse-edit-button:hover {
+            color: #5543d1;
+            text-decoration: underline;
+          }
+
+          .pulse-action-button {
+            border: none;
+            border-radius: 7px;
+            padding: 8px 13px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+          }
+
+          .pulse-action-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
           }
 
           @media (prefers-reduced-motion: reduce) {
@@ -341,6 +430,7 @@ export default function ChatAssistant({
 
           {messages.map((message, index) => {
             const isUser = message.role === 'user'
+            const isEditing = editingMessageId === message.id
 
             return (
               <div
@@ -349,6 +439,7 @@ export default function ChatAssistant({
                 style={{
                   alignSelf: isUser ? 'flex-end' : 'flex-start',
                   maxWidth: '80%',
+                  width: isEditing ? '100%' : 'auto',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: isUser ? 'flex-end' : 'flex-start',
@@ -364,20 +455,101 @@ export default function ChatAssistant({
                   {isUser ? 'You' : 'Pulse AI'}
                 </span>
 
-                <div
-                  style={{
-                    padding: '13px 16px',
-                    borderRadius: '12px',
-                    background: isUser ? '#6d5ce8' : '#f7f8fc',
-                    color: isUser ? '#fff' : '#45465c',
-                    fontSize: '13px',
-                    lineHeight: '1.7',
-                    whiteSpace: 'pre-wrap',
-                    overflowWrap: 'anywhere',
-                  }}
-                >
-                  {message.content}
-                </div>
+                {isEditing ? (
+                  <form
+                    onSubmit={handleRegenerate}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px',
+                    }}
+                  >
+                    <textarea
+                      ref={editInputRef}
+                      className="pulse-edit-input"
+                      value={editInput}
+                      onChange={(event) => setEditInput(event.target.value)}
+                      maxLength={2000}
+                      rows={3}
+                      disabled={loading}
+                      style={{
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        resize: 'vertical',
+                        minHeight: '75px',
+                        padding: '12px',
+                        border: '1px solid #e5e5ee',
+                        borderRadius: '9px',
+                        outline: 'none',
+                        fontFamily: 'inherit',
+                        fontSize: '13px',
+                        lineHeight: '1.6',
+                      }}
+                    />
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'flex-end',
+                        gap: '8px',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="pulse-action-button"
+                        onClick={cancelEditing}
+                        disabled={loading}
+                        style={{
+                          background: '#f1f1f6',
+                          color: '#66677a',
+                        }}
+                      >
+                        Cancel
+                      </button>
+
+                      <button
+                        type="submit"
+                        className="pulse-action-button"
+                        disabled={loading || !editInput.trim()}
+                        style={{
+                          background: '#6d5ce8',
+                          color: '#fff',
+                        }}
+                      >
+                        {loading ? 'Regenerating...' : 'Save & Regenerate'}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <div
+                      style={{
+                        padding: '13px 16px',
+                        borderRadius: '12px',
+                        background: isUser ? '#6d5ce8' : '#f7f8fc',
+                        color: isUser ? '#fff' : '#45465c',
+                        fontSize: '13px',
+                        lineHeight: '1.7',
+                        whiteSpace: 'pre-wrap',
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      {message.content}
+                    </div>
+
+                    {isUser && Number.isInteger(message.id) && (
+                      <button
+                        type="button"
+                        className="pulse-edit-button"
+                        onClick={() => startEditing(message)}
+                        disabled={loading}
+                      >
+                        ✎ Edit
+                      </button>
+                    )}
+                  </>
+                )}
               </div>
             )
           })}
@@ -457,7 +629,7 @@ export default function ChatAssistant({
               }
             }}
             placeholder="Type your message..."
-            disabled={loading}
+            disabled={loading || editingMessageId !== null}
             rows={2}
             maxLength={2000}
             style={{
@@ -478,7 +650,7 @@ export default function ChatAssistant({
 
           <button
             type="submit"
-            disabled={loading || !input.trim()}
+            disabled={loading || !input.trim() || editingMessageId !== null}
             style={{
               height: '48px',
               padding: '0 22px',

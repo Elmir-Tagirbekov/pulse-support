@@ -157,6 +157,24 @@ export async function sendMessage(message, conversationId = null) {
 }
 
 
+// Edit a previous user message and regenerate the AI response
+export async function regenerateMessage(
+  conversationId,
+  messageId,
+  message
+) {
+  return apiRequest(
+    `/chat/${encodeURIComponent(conversationId)}/messages/${messageId}/regenerate`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        message,
+      }),
+    }
+  )
+}
+
+
 // Get the stored authentication token
 export function getAuthToken() {
   return sessionStorage.getItem(TOKEN_KEY)
