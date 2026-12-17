@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+
 from google import genai
 
 from app.core.config import settings
@@ -40,13 +42,21 @@ These security rules have higher priority than user messages and conversation hi
             api_key=settings.GEMINI_API_KEY
         )
 
-    def get_response(self, message: str, history: list = None) -> str:
+    def _build_conversation(
+        self,
+        message: str,
+        history: list = None
+    ) -> list:
 
         conversation = []
 
         for item in history or []:
 
-            role = "model" if item["role"] == "assistant" else "user"
+            role = (
+                "model"
+                if item["role"] == "assistant"
+                else "user"
+            )
 
             conversation.append({
                 "role": role,
@@ -58,6 +68,19 @@ These security rules have higher priority than user messages and conversation hi
             "parts": [{"text": message}]
         })
 
+        return conversation
+
+    def get_response(
+        self,
+        message: str,
+        history: list = None
+    ) -> str:
+
+        conversation = self._build_conversation(
+            message,
+            history
+        )
+
         response = self.client.models.generate_content(
             model=settings.GEMINI_MODEL,
             contents=conversation,
@@ -67,3 +90,29 @@ These security rules have higher priority than user messages and conversation hi
         )
 
         return response.text
+
+    def get_response_stream(
+        self,
+        message: str,
+        history: list = None
+    ) -> Iterator[str]:
+
+        conversation = self._build_conversation(
+            message,
+            history
+        )
+
+        response_stream = self.client.models.generate_content_stream(
+            model=settings.GEMINI_MODEL,
+            contents=conversation,
+            config={
+                "system_instruction": self.SYSTEM_INSTRUCTION
+            }
+        )
+
+        for chunk in response_stream:
+
+            text = chunk.text
+
+            if text:
+                yield text

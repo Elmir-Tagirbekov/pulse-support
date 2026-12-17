@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   getConversation,
-  sendMessage,
+  sendMessageStream,
   regenerateMessage,
 } from './api.js'
 
@@ -17,6 +17,7 @@ export default function ChatAssistant({
   const [error, setError] = useState('')
   const [editingMessageId, setEditingMessageId] = useState(null)
   const [editInput, setEditInput] = useState('')
+  const [streamingMessageId, setStreamingMessageId] = useState(null)
 
   const messagesContainerRef = useRef(null)
   const inputRef = useRef(null)
@@ -33,6 +34,7 @@ export default function ChatAssistant({
         setLoading(false)
         setEditingMessageId(null)
         setEditInput('')
+        setStreamingMessageId(null)
         return
       }
 
@@ -67,7 +69,7 @@ export default function ChatAssistant({
     }
   }, [initialConversationId])
 
-  // Scroll only the messages container, never the entire page.
+  // Scroll only the messages container.
   useEffect(() => {
     const container = messagesContainerRef.current
 
@@ -95,12 +97,45 @@ export default function ChatAssistant({
 
     if (!message || loading || editingMessageId !== null) return
 
+    const temporaryUserId = `temporary-user-${Date.now()}`
+    const temporaryAssistantId = `temporary-assistant-${Date.now()}`
+
     setInput('')
     setError('')
     setLoading(true)
+    setStreamingMessageId(temporaryAssistantId)
+
+    setMessages((previous) => [
+      ...previous,
+      {
+        id: temporaryUserId,
+        role: 'user',
+        content: message,
+      },
+      {
+        id: temporaryAssistantId,
+        role: 'assistant',
+        content: '',
+      },
+    ])
 
     try {
-      const response = await sendMessage(message, conversationId)
+      const response = await sendMessageStream(
+        message,
+        conversationId,
+        (chunk) => {
+          setMessages((previous) =>
+            previous.map((item) =>
+              item.id === temporaryAssistantId
+                ? {
+                    ...item,
+                    content: item.content + chunk,
+                  }
+                : item
+            )
+          )
+        }
+      )
 
       await refreshConversation(response.conversation_id)
 
@@ -108,9 +143,19 @@ export default function ChatAssistant({
         await onConversationUpdated()
       }
     } catch (err) {
+      setMessages((previous) =>
+        previous.filter(
+          (item) =>
+            item.id !== temporaryUserId &&
+            item.id !== temporaryAssistantId
+        )
+      )
+
+      setInput(message)
       setError(err.message || 'Failed to get AI response.')
     } finally {
       setLoading(false)
+      setStreamingMessageId(null)
       inputRef.current?.focus({ preventScroll: true })
     }
   }
@@ -181,6 +226,7 @@ export default function ChatAssistant({
     setError('')
     setEditingMessageId(null)
     setEditInput('')
+    setStreamingMessageId(null)
 
     if (onClearConversation) {
       onClearConversation()
@@ -215,6 +261,15 @@ export default function ChatAssistant({
             }
           }
 
+          @keyframes pulseStreamingCursor {
+            0%, 50% {
+              opacity: 1;
+            }
+            51%, 100% {
+              opacity: 0;
+            }
+          }
+
           .pulse-message {
             animation: pulseMessageAppear 0.25s ease-out;
           }
@@ -233,6 +288,16 @@ export default function ChatAssistant({
 
           .pulse-typing-dot:nth-child(3) {
             animation-delay: 0.3s;
+          }
+
+          .pulse-streaming-cursor {
+            display: inline-block;
+            width: 2px;
+            height: 15px;
+            margin-left: 3px;
+            vertical-align: middle;
+            background: #8b7ce9;
+            animation: pulseStreamingCursor 0.8s infinite;
           }
 
           .pulse-chat-input:focus,
@@ -271,7 +336,8 @@ export default function ChatAssistant({
 
           @media (prefers-reduced-motion: reduce) {
             .pulse-message,
-            .pulse-typing-dot {
+            .pulse-typing-dot,
+            .pulse-streaming-cursor {
               animation: none !important;
             }
           }
@@ -365,7 +431,11 @@ export default function ChatAssistant({
             }}
           >
             <span>●</span>
-            {loading ? 'Generating response' : 'Connected'}
+            {loading
+              ? streamingMessageId
+                ? 'Streaming response'
+                : 'Generating response'
+              : 'Connected'}
           </div>
         </div>
 
@@ -431,6 +501,7 @@ export default function ChatAssistant({
           {messages.map((message, index) => {
             const isUser = message.role === 'user'
             const isEditing = editingMessageId === message.id
+            const isStreaming = message.id === streamingMessageId
 
             return (
               <div
@@ -533,9 +604,28 @@ export default function ChatAssistant({
                         lineHeight: '1.7',
                         whiteSpace: 'pre-wrap',
                         overflowWrap: 'anywhere',
+                        minWidth: !isUser && isStreaming ? '45px' : undefined,
                       }}
                     >
                       {message.content}
+
+                      {isStreaming && (
+                        <span
+                          className="pulse-streaming-cursor"
+                          aria-hidden="true"
+                        />
+                      )}
+
+                      {!isUser && isStreaming && !message.content && (
+                        <span
+                          style={{
+                            color: '#85879a',
+                            fontSize: '12px',
+                          }}
+                        >
+                          Thinking...
+                        </span>
+                      )}
                     </div>
 
                     {isUser && Number.isInteger(message.id) && (
@@ -554,7 +644,7 @@ export default function ChatAssistant({
             )
           })}
 
-          {loading && messages.length > 0 && (
+          {loading && !streamingMessageId && messages.length > 0 && (
             <div
               className="pulse-message"
               style={{

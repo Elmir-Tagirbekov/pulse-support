@@ -157,6 +157,153 @@ export async function sendMessage(message, conversationId = null) {
 }
 
 
+// Send a message and receive the AI response progressively
+export async function sendMessageStream(
+  message,
+  conversationId = null,
+  onChunk,
+  signal
+) {
+  const token = sessionStorage.getItem(TOKEN_KEY)
+
+  if (!token) {
+    throw new Error('You are not authenticated. Please sign in again.')
+  }
+
+  const body = {
+    message,
+  }
+
+  if (conversationId) {
+    body.conversation_id = conversationId
+  }
+
+  let response
+
+  try {
+    response = await fetch(`${API_BASE_URL}/chat/stream`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        Accept: 'text/event-stream',
+      },
+      body: JSON.stringify(body),
+      signal,
+    })
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      throw error
+    }
+
+    throw new Error(
+      'Unable to connect to the server. Make sure the backend is running.',
+      { cause: error }
+    )
+  }
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+
+    if (Array.isArray(data.detail)) {
+      const message = data.detail
+        .map((error) => error.msg)
+        .join('. ')
+
+      throw new Error(message || 'Request failed.')
+    }
+
+    throw new Error(data.detail || 'Something went wrong.')
+  }
+
+  if (!response.body) {
+    throw new Error('Streaming is not supported by this browser.')
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+
+  let buffer = ''
+  let conversationResult = null
+  let streamCompleted = false
+
+  function processEvent(eventText) {
+    let eventName = 'message'
+    const dataLines = []
+
+    for (const line of eventText.split(/\r?\n/)) {
+      if (line.startsWith('event:')) {
+        eventName = line.slice(6).trim()
+      } else if (line.startsWith('data:')) {
+        dataLines.push(line.slice(5).trimStart())
+      }
+    }
+
+    if (dataLines.length === 0) {
+      return
+    }
+
+    const payload = JSON.parse(dataLines.join('\n'))
+
+    if (eventName === 'token') {
+      onChunk?.(payload.text || '')
+    }
+
+    if (eventName === 'done') {
+      conversationResult = payload.conversation_id
+      streamCompleted = true
+    }
+
+    if (eventName === 'error') {
+      throw new Error(
+        payload.detail || 'An error occurred while generating the response.'
+      )
+    }
+  }
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+
+      if (done) {
+        break
+      }
+
+      buffer += decoder.decode(value, {
+        stream: true,
+      })
+
+      const events = buffer.split(/\r?\n\r?\n/)
+
+      buffer = events.pop() || ''
+
+      for (const eventText of events) {
+        processEvent(eventText)
+      }
+    }
+
+    buffer += decoder.decode()
+
+    if (buffer.trim()) {
+      processEvent(buffer)
+    }
+
+    if (!streamCompleted || !conversationResult) {
+      throw new Error(
+        'The AI response stream ended unexpectedly.'
+      )
+    }
+
+    return {
+      conversation_id: conversationResult,
+      status: 'success',
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
+
 // Edit a previous user message and regenerate the AI response
 export async function regenerateMessage(
   conversationId,

@@ -1,7 +1,8 @@
+import json
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from slowapi import Limiter
+from fastapi.responses import StreamingResponse
 
 from app.core.limiter import limiter
 
@@ -16,6 +17,7 @@ from app.api.auth import get_current_user
 
 from app.services.ai_service import (
     generate_response,
+    generate_response_stream,
     regenerate_response,
     AIServiceError
 )
@@ -77,6 +79,87 @@ def chat(
             status_code=error.status_code,
             detail=str(error)
         )
+
+
+@router.post(
+    "/chat/stream",
+    tags=["Chat"],
+    summary="Stream an AI response",
+    description="Generate an AI response and stream it progressively using Server-Sent Events."
+)
+@limiter.limit("10/minute")
+def chat_stream(
+    request: Request,
+    chat_request: ChatRequest,
+    current_user: dict = Depends(get_current_user)
+):
+
+    user_id = current_user["id"]
+
+    conversation_id = (
+        chat_request.conversation_id or str(uuid4())
+    )
+
+    if chat_request.conversation_id:
+
+        if not conversation_service.conversation_exists(
+            conversation_id,
+            user_id
+        ):
+            raise HTTPException(
+                status_code=404,
+                detail="Conversation not found"
+            )
+
+    def event_stream():
+
+        try:
+
+            for chunk in generate_response_stream(
+                message=chat_request.message,
+                conversation_id=conversation_id,
+                user_id=user_id
+            ):
+
+                event_data = json.dumps(
+                    {"text": chunk},
+                    ensure_ascii=False
+                )
+
+                yield f"event: token\ndata: {event_data}\n\n"
+
+            done_data = json.dumps({
+                "conversation_id": conversation_id
+            })
+
+            yield f"event: done\ndata: {done_data}\n\n"
+
+        except AIServiceError as error:
+
+            error_data = json.dumps({
+                "detail": str(error),
+                "status_code": error.status_code
+            }, ensure_ascii=False)
+
+            yield f"event: error\ndata: {error_data}\n\n"
+
+        except Exception:
+
+            error_data = json.dumps({
+                "detail": "An unexpected error occurred while generating the response.",
+                "status_code": 500
+            })
+
+            yield f"event: error\ndata: {error_data}\n\n"
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no"
+        }
+    )
 
 
 @router.post(
