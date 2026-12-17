@@ -101,6 +101,10 @@ class ConversationDetailResponse(BaseModel):
         description="Unique conversation identifier."
     )
 
+    title: str = Field(
+        description="Human-readable conversation title."
+    )
+
     created_at: str = Field(
         description="Date and time when the conversation was created."
     )
@@ -121,6 +125,10 @@ class ConversationDetailResponse(BaseModel):
 class ConversationSummaryResponse(BaseModel):
     id: str = Field(
         description="Unique conversation identifier."
+    )
+
+    title: str = Field(
+        description="Human-readable conversation title."
     )
 
     created_at: str = Field(

@@ -31,7 +31,8 @@ router = APIRouter()
 Retrieve a paginated list of conversations belonging
 to the authenticated user.
 
-Supports searching by conversation ID and message content.
+Supports searching by conversation title,
+conversation ID, and message content.
 
 JWT authentication is required.
 """,
@@ -59,7 +60,9 @@ def get_conversations(
     search: str | None = Query(
         default=None,
         max_length=200,
-        description="Search by conversation ID or message content."
+        description=(
+            "Search by conversation title, ID, or message content."
+        )
     ),
     current_user: dict = Depends(get_current_user)
 ):
@@ -128,7 +131,7 @@ def get_conversation_stats(
     summary="Get conversation details",
     description="""
 Retrieve detailed information about a conversation,
-including all stored messages.
+including its title and all stored messages.
 
 Users can only access their own conversations.
 

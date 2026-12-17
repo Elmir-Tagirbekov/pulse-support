@@ -6,6 +6,8 @@ from datetime import datetime, timedelta, timezone
 
 class ConversationService:
 
+    TITLE_MAX_LENGTH = 60
+
     def __init__(self, db_path: str = "pulse_support.db"):
         self.db_path = str(db_path)
         self._initialize_database()
@@ -27,6 +29,24 @@ class ConversationService:
 
         except sqlite3.Error:
             return False
+
+    @classmethod
+    def _build_title(cls, content: str) -> str:
+
+        title = " ".join(content.split())
+
+        if len(title) > cls.TITLE_MAX_LENGTH:
+            title = (
+                title[:cls.TITLE_MAX_LENGTH - 3].rstrip()
+                + "..."
+            )
+
+        return title
+
+    @staticmethod
+    def _build_fallback_title(conversation_id: str) -> str:
+
+        return f"Conversation {conversation_id[:8]}"
 
     def _initialize_database(self):
 
@@ -70,6 +90,13 @@ class ConversationService:
                     ADD COLUMN user_id TEXT REFERENCES users(id)
                 """)
 
+            if "title" not in column_names:
+
+                connection.execute("""
+                    ALTER TABLE conversations
+                    ADD COLUMN title TEXT
+                """)
+
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS messages (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -111,6 +138,41 @@ class ConversationService:
                     )
                     VALUES (?, ?, ?)
                 """, (conversation_id, now, now))
+
+            conversations_without_titles = connection.execute("""
+                SELECT id
+                FROM conversations
+                WHERE title IS NULL OR TRIM(title) = ''
+            """).fetchall()
+
+            for (conversation_id,) in conversations_without_titles:
+
+                first_user_message = connection.execute("""
+                    SELECT content
+                    FROM messages
+                    WHERE conversation_id = ?
+                      AND role = 'user'
+                    ORDER BY id
+                    LIMIT 1
+                """, (conversation_id,)).fetchone()
+
+                if first_user_message is not None:
+
+                    title = self._build_title(
+                        first_user_message[0]
+                    )
+
+                else:
+
+                    title = self._build_fallback_title(
+                        conversation_id
+                    )
+
+                connection.execute("""
+                    UPDATE conversations
+                    SET title = ?
+                    WHERE id = ?
+                """, (title, conversation_id))
 
     def _build_search_pattern(self, search: str | None) -> str | None:
 
@@ -253,6 +315,16 @@ class ConversationService:
             if target is None or target[0] != "user":
                 return False
 
+            first_user_message = connection.execute(
+                """
+                SELECT MIN(id)
+                FROM messages
+                WHERE conversation_id = ?
+                  AND role = 'user'
+                """,
+                (conversation_id,)
+            ).fetchone()[0]
+
             connection.execute(
                 """
                 UPDATE messages
@@ -284,6 +356,19 @@ class ConversationService:
                 (conversation_id, "assistant", assistant_answer)
             )
 
+            if message_id == first_user_message:
+
+                title = self._build_title(new_content)
+
+                connection.execute(
+                    """
+                    UPDATE conversations
+                    SET title = ?
+                    WHERE id = ? AND user_id = ?
+                    """,
+                    (title, conversation_id, user_id)
+                )
+
             connection.execute(
                 """
                 UPDATE conversations
@@ -305,7 +390,7 @@ class ConversationService:
 
             conversation = connection.execute(
                 """
-                SELECT id, created_at, updated_at
+                SELECT id, title, created_at, updated_at
                 FROM conversations
                 WHERE id = ? AND user_id = ?
                 """,
@@ -327,8 +412,9 @@ class ConversationService:
 
         return {
             "id": conversation[0],
-            "created_at": conversation[1],
-            "updated_at": conversation[2],
+            "title": conversation[1],
+            "created_at": conversation[2],
+            "updated_at": conversation[3],
             "messages": [
                 {
                     "id": message[0],
@@ -353,6 +439,7 @@ class ConversationService:
         query = """
             SELECT
                 conversations.id,
+                conversations.title,
                 conversations.created_at,
                 conversations.updated_at,
                 COUNT(messages.id) AS total_messages
@@ -369,6 +456,7 @@ class ConversationService:
             query += """
                 AND (
                     conversations.id LIKE ? ESCAPE '!'
+                    OR conversations.title LIKE ? ESCAPE '!'
                     OR EXISTS (
                         SELECT 1
                         FROM messages AS search_messages
@@ -380,6 +468,7 @@ class ConversationService:
             """
 
             parameters.extend([
+                search_pattern,
                 search_pattern,
                 search_pattern
             ])
@@ -404,9 +493,10 @@ class ConversationService:
         return [
             {
                 "id": row[0],
-                "created_at": row[1],
-                "updated_at": row[2],
-                "total_messages": row[3]
+                "title": row[1],
+                "created_at": row[2],
+                "updated_at": row[3],
+                "total_messages": row[4]
             }
             for row in rows
         ]
@@ -432,6 +522,7 @@ class ConversationService:
             query += """
                 AND (
                     id LIKE ? ESCAPE '!'
+                    OR title LIKE ? ESCAPE '!'
                     OR EXISTS (
                         SELECT 1
                         FROM messages AS search_messages
@@ -443,6 +534,7 @@ class ConversationService:
             """
 
             parameters.extend([
+                search_pattern,
                 search_pattern,
                 search_pattern
             ])
@@ -601,6 +693,10 @@ class ConversationService:
 
         now = datetime.now(timezone.utc).isoformat()
 
+        fallback_title = self._build_fallback_title(
+            conversation_id
+        )
+
         with self._get_connection() as connection:
 
             connection.execute("""
@@ -608,14 +704,16 @@ class ConversationService:
                     id,
                     user_id,
                     created_at,
-                    updated_at
+                    updated_at,
+                    title
                 )
-                VALUES (?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?)
             """, (
                 conversation_id,
                 user_id,
                 now,
-                now
+                now,
+                fallback_title
             ))
 
             conversation = connection.execute(
@@ -632,6 +730,17 @@ class ConversationService:
                     "Conversation does not belong to this user."
                 )
 
+            first_user_message = connection.execute(
+                """
+                SELECT 1
+                FROM messages
+                WHERE conversation_id = ?
+                  AND role = 'user'
+                LIMIT 1
+                """,
+                (conversation_id,)
+            ).fetchone()
+
             connection.execute(
                 """
                 INSERT INTO messages (
@@ -643,6 +752,19 @@ class ConversationService:
                 """,
                 (conversation_id, role, content)
             )
+
+            if role == "user" and first_user_message is None:
+
+                title = self._build_title(content)
+
+                connection.execute(
+                    """
+                    UPDATE conversations
+                    SET title = ?
+                    WHERE id = ? AND user_id = ?
+                    """,
+                    (title, conversation_id, user_id)
+                )
 
             connection.execute("""
                 UPDATE conversations
