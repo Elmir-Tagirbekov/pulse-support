@@ -4,6 +4,7 @@ import {
   getConversations,
   getConversation,
   deleteConversation,
+  renameConversation,
   getDashboardStats,
 } from './api.js'
 import ChatAssistant from './ChatAssistant.jsx'
@@ -264,6 +265,7 @@ function RecentConversations({
   onRetry,
   onSelect,
   onDelete,
+  onRename,
   deletingConversationId,
   search,
   onSearchChange,
@@ -272,8 +274,51 @@ function RecentConversations({
   totalPages,
   onPageChange,
 }) {
+  const [editingConversationId, setEditingConversationId] = useState(null)
+  const [editTitle, setEditTitle] = useState('')
+  const [savingRename, setSavingRename] = useState(false)
+  const [renameError, setRenameError] = useState('')
+
   const firstItem = total === 0 ? 0 : (currentPage * PAGE_SIZE) + 1
   const lastItem = Math.min((currentPage + 1) * PAGE_SIZE, total)
+
+  function startRename(conversation) {
+    setEditingConversationId(conversation.id)
+    setEditTitle(getConversationTitle(conversation))
+    setRenameError('')
+  }
+
+  function cancelRename() {
+    setEditingConversationId(null)
+    setEditTitle('')
+    setRenameError('')
+  }
+
+  async function saveRename(conversationId) {
+    const title = editTitle.trim()
+
+    if (!title) {
+      setRenameError('Conversation title cannot be empty.')
+      return
+    }
+
+    if (title.length > 60) {
+      setRenameError('Title cannot exceed 60 characters.')
+      return
+    }
+
+    setSavingRename(true)
+    setRenameError('')
+
+    try {
+      await onRename(conversationId, title)
+      cancelRename()
+    } catch (err) {
+      setRenameError(err.message || 'Failed to rename conversation.')
+    } finally {
+      setSavingRename(false)
+    }
+  }
 
   return (
     <div className="conversations-card" id="conversations">
@@ -339,6 +384,22 @@ function RecentConversations({
         </div>
       </div>
 
+      {renameError && (
+        <div
+          role="alert"
+          style={{
+            margin: '0 20px 15px',
+            padding: '10px 13px',
+            borderRadius: '8px',
+            background: '#fff5f5',
+            color: '#c34f5d',
+            fontSize: '12px',
+          }}
+        >
+          {renameError}
+        </div>
+      )}
+
       {loading && (
         <div style={{ padding: '35px 10px', textAlign: 'center', color: '#85879a', fontSize: '12px' }}>
           Loading conversations...
@@ -381,31 +442,82 @@ function RecentConversations({
             <tbody>
               {conversations.map((conversation) => {
                 const isDeleting = deletingConversationId === conversation.id
+                const isEditing = editingConversationId === conversation.id
 
                 return (
                   <tr
                     key={conversation.id}
-                    onClick={() => onSelect(conversation.id)}
+                    onClick={() => {
+                      if (!isEditing) onSelect(conversation.id)
+                    }}
                     onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
+                      if (
+                        !isEditing &&
+                        (event.key === 'Enter' || event.key === ' ')
+                      ) {
                         event.preventDefault()
                         onSelect(conversation.id)
                       }
                     }}
                     tabIndex={0}
                     aria-label={`Open conversation ${conversation.id}`}
-                    style={{ cursor: 'pointer' }}
+                    style={{ cursor: isEditing ? 'default' : 'pointer' }}
                   >
                     <td>
                       <div className="customer-cell">
                         <div className="customer-avatar purple">
                           PS
                         </div>
-                        <div>
-                          <strong title={getConversationTitle(conversation)}>
-                            {getConversationTitle(conversation)}
-                          </strong>
-                          <span>Click to view conversation</span>
+
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          {isEditing ? (
+                            <input
+                              type="text"
+                              value={editTitle}
+                              maxLength={60}
+                              autoFocus
+                              disabled={savingRename}
+                              onClick={(event) => event.stopPropagation()}
+                              onChange={(event) => {
+                                setEditTitle(event.target.value)
+                                setRenameError('')
+                              }}
+                              onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                  event.preventDefault()
+                                  event.stopPropagation()
+                                  saveRename(conversation.id)
+                                }
+
+                                if (event.key === 'Escape') {
+                                  event.stopPropagation()
+                                  cancelRename()
+                                }
+                              }}
+                              aria-label="New conversation title"
+                              style={{
+                                width: '100%',
+                                maxWidth: '260px',
+                                boxSizing: 'border-box',
+                                padding: '8px 9px',
+                                border: '1px solid #c9c3fa',
+                                borderRadius: '7px',
+                                outline: 'none',
+                                fontSize: '12px',
+                                color: '#292940',
+                              }}
+                            />
+                          ) : (
+                            <strong title={getConversationTitle(conversation)}>
+                              {getConversationTitle(conversation)}
+                            </strong>
+                          )}
+
+                          <span>
+                            {isEditing
+                              ? `${editTitle.length}/60 characters`
+                              : 'Click to view conversation'}
+                          </span>
                         </div>
                       </div>
                     </td>
@@ -435,28 +547,108 @@ function RecentConversations({
                     </td>
 
                     <td>
-                      <button
-                        type="button"
-                        disabled={isDeleting}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          onDelete(conversation.id)
-                        }}
+                      <div
                         style={{
-                          border: '1px solid #f0cbd0',
-                          background: isDeleting ? '#f7f7fa' : '#fff5f5',
-                          color: '#c34f5d',
-                          borderRadius: '7px',
-                          padding: '7px 11px',
-                          fontSize: '11px',
-                          fontWeight: 600,
-                          cursor: isDeleting ? 'not-allowed' : 'pointer',
-                          opacity: isDeleting ? 0.6 : 1,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '7px',
+                          flexWrap: 'wrap',
                         }}
-                        aria-label={`Delete conversation ${conversation.id}`}
                       >
-                        {isDeleting ? 'Deleting...' : 'Delete'}
-                      </button>
+                        {isEditing ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={savingRename}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                saveRename(conversation.id)
+                              }}
+                              style={{
+                                border: '1px solid #d5d0fa',
+                                background: '#f2f0ff',
+                                color: '#6d5ce8',
+                                borderRadius: '7px',
+                                padding: '7px 10px',
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                cursor: savingRename ? 'not-allowed' : 'pointer',
+                                opacity: savingRename ? 0.6 : 1,
+                              }}
+                            >
+                              {savingRename ? 'Saving...' : 'Save'}
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={savingRename}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                cancelRename()
+                              }}
+                              style={{
+                                border: '1px solid #e9e9f1',
+                                background: '#fff',
+                                color: '#656579',
+                                borderRadius: '7px',
+                                padding: '7px 10px',
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                cursor: savingRename ? 'not-allowed' : 'pointer',
+                              }}
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              disabled={isDeleting || savingRename}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                startRename(conversation)
+                              }}
+                              style={{
+                                border: '1px solid #d5d0fa',
+                                background: '#f7f5ff',
+                                color: '#6d5ce8',
+                                borderRadius: '7px',
+                                padding: '7px 10px',
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                              }}
+                              aria-label={`Rename conversation ${conversation.id}`}
+                            >
+                              Rename
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isDeleting || savingRename}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                onDelete(conversation.id)
+                              }}
+                              style={{
+                                border: '1px solid #f0cbd0',
+                                background: isDeleting ? '#f7f7fa' : '#fff5f5',
+                                color: '#c34f5d',
+                                borderRadius: '7px',
+                                padding: '7px 11px',
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                cursor: isDeleting ? 'not-allowed' : 'pointer',
+                                opacity: isDeleting ? 0.6 : 1,
+                              }}
+                              aria-label={`Delete conversation ${conversation.id}`}
+                            >
+                              {isDeleting ? 'Deleting...' : 'Delete'}
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 )
@@ -804,6 +996,28 @@ function App() {
     }
   }
 
+  async function handleRenameConversation(conversationId, title) {
+    const result = await renameConversation(conversationId, title)
+
+    setConversations((current) =>
+      current.map((conversation) =>
+        conversation.id === conversationId
+          ? { ...conversation, title: result.title }
+          : conversation
+      )
+    )
+
+    if (selectedConversation?.id === conversationId) {
+      setSelectedConversation((current) =>
+        current
+          ? { ...current, title: result.title }
+          : current
+      )
+    }
+
+    return result
+  }
+
   async function handleDeleteConversation(conversationId) {
     const confirmed = window.confirm(
       'Are you sure you want to delete this conversation? This action cannot be undone.'
@@ -1114,6 +1328,7 @@ function App() {
                   onRetry={loadConversations}
                   onSelect={openConversation}
                   onDelete={handleDeleteConversation}
+                  onRename={handleRenameConversation}
                   deletingConversationId={deletingConversationId}
                   search={search}
                   onSearchChange={setSearch}

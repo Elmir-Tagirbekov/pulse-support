@@ -129,6 +129,20 @@ export async function getConversation(conversationId) {
 }
 
 
+// Rename a conversation
+export async function renameConversation(conversationId, title) {
+  return apiRequest(
+    `/conversations/${encodeURIComponent(conversationId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({
+        title,
+      }),
+    }
+  )
+}
+
+
 // Delete a conversation
 export async function deleteConversation(conversationId) {
   return apiRequest(

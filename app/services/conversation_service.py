@@ -644,6 +644,46 @@ class ConversationService:
             "activity_last_7_days": activity
         }
 
+    def rename_conversation(
+        self,
+        conversation_id: str,
+        user_id: str,
+        title: str
+    ) -> bool:
+
+        title = " ".join(title.split())
+
+        if not title:
+            raise ValueError(
+                "Conversation title cannot be empty."
+            )
+
+        if len(title) > self.TITLE_MAX_LENGTH:
+            raise ValueError(
+                f"Conversation title cannot exceed "
+                f"{self.TITLE_MAX_LENGTH} characters."
+            )
+
+        now = datetime.now(timezone.utc).isoformat()
+
+        with self._get_connection() as connection:
+
+            result = connection.execute(
+                """
+                UPDATE conversations
+                SET title = ?, updated_at = ?
+                WHERE id = ? AND user_id = ?
+                """,
+                (
+                    title,
+                    now,
+                    conversation_id,
+                    user_id
+                )
+            )
+
+            return result.rowcount > 0
+
     def delete_conversation(
         self,
         conversation_id: str,

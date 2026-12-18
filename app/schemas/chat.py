@@ -160,3 +160,24 @@ class ConversationListResponse(BaseModel):
     offset: int = Field(
         description="Number of conversations skipped."
     )
+
+
+class ConversationRenameRequest(BaseModel):
+    title: str = Field(
+        min_length=1,
+        max_length=60,
+        description="New title for the conversation.",
+        examples=["Order support request"]
+    )
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str) -> str:
+        value = value.strip()
+
+        if not value:
+            raise ValueError(
+                "Conversation title cannot be empty or contain only spaces."
+            )
+
+        return value

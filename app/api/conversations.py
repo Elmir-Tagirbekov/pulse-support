@@ -11,7 +11,8 @@ from fastapi import (
 from app.schemas.chat import (
     ConversationListResponse,
     ConversationSummaryResponse,
-    ConversationDetailResponse
+    ConversationDetailResponse,
+    ConversationRenameRequest
 )
 
 from app.api.auth import get_current_user
@@ -168,6 +169,62 @@ def get_conversation(
         )
 
     return ConversationDetailResponse(**conversation)
+
+
+@router.patch(
+    "/conversations/{conversation_id}",
+    tags=["Conversations"],
+    summary="Rename a conversation",
+    description="""
+Update the title of an existing conversation.
+
+Users can only rename their own conversations.
+
+The title must contain between 1 and 60 characters.
+
+JWT authentication is required.
+""",
+    responses={
+        200: {
+            "description": "Conversation successfully renamed."
+        },
+        401: {
+            "description": "Authentication required or token is invalid."
+        },
+        404: {
+            "description": "Conversation not found."
+        },
+        422: {
+            "description": "Invalid conversation title."
+        }
+    }
+)
+def rename_conversation(
+    request: ConversationRenameRequest,
+    conversation_id: str = Path(
+        description="Unique identifier of the conversation to rename."
+    ),
+    current_user: dict = Depends(get_current_user)
+):
+
+    title = " ".join(request.title.split())
+
+    renamed = conversation_service.rename_conversation(
+        conversation_id=conversation_id,
+        user_id=current_user["id"],
+        title=title
+    )
+
+    if not renamed:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found"
+        )
+
+    return {
+        "id": conversation_id,
+        "title": title
+    }
 
 
 @router.delete(
