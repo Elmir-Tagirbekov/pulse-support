@@ -20,6 +20,16 @@ function formatDate(dateString) {
   return date.toLocaleString()
 }
 
+function getConversationTitle(conversation) {
+  const title = conversation?.title?.trim()
+
+  if (title) return title
+
+  const id = conversation?.id
+
+  return id ? `Conversation ${id.slice(0, 8)}` : 'Untitled conversation'
+}
+
 function Icon({ name, size = 20 }) {
   const paths = {
     grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /></>,
@@ -392,7 +402,9 @@ function RecentConversations({
                           PS
                         </div>
                         <div>
-                          <strong>Conversation {conversation.id.slice(0, 8)}</strong>
+                          <strong title={getConversationTitle(conversation)}>
+                            {getConversationTitle(conversation)}
+                          </strong>
                           <span>Click to view conversation</span>
                         </div>
                       </div>
@@ -575,7 +587,7 @@ function ConversationDetails({
       <div className="conversations-card" style={{ padding: '24px' }}>
         <div className="card-heading">
           <div>
-            <h3>Conversation details</h3>
+            <h3>{getConversationTitle(conversation)}</h3>
             <p style={{ overflowWrap: 'anywhere', marginTop: '8px' }}>
               ID: {conversation.id}
             </p>
@@ -933,7 +945,7 @@ function App() {
               {activePage === 'ai-assistant'
                 ? 'AI Assistant'
                 : selectedConversation
-                  ? 'Conversation details'
+                  ? getConversationTitle(selectedConversation)
                   : 'Dashboard'}
             </strong>
           </div>
