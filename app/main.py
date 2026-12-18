@@ -53,7 +53,7 @@ tags_metadata = [
         "name": "Conversations",
         "description": (
             "Manage customer conversations. "
-            "Retrieve, inspect, and delete conversations."
+            "Retrieve, inspect, rename, and delete conversations."
         )
     },
     {
@@ -115,8 +115,17 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
     allow_credentials=False,
-    allow_methods=["GET", "POST", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_methods=[
+        "GET",
+        "POST",
+        "PATCH",
+        "DELETE",
+        "OPTIONS"
+    ],
+    allow_headers=[
+        "Authorization",
+        "Content-Type"
+    ],
     expose_headers=["X-Request-ID"],
     max_age=600
 )
