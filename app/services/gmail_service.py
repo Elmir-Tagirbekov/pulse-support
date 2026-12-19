@@ -1,8 +1,10 @@
+import hashlib
 import json
+import secrets
 import sqlite3
 
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -11,15 +13,20 @@ from app.core.config import settings
 
 class GmailService:
 
+    OAUTH_STATE_TTL_MINUTES = 10
+    MAX_ACTIVE_OAUTH_STATES = 5
+
     def __init__(self, db_path: str = "pulse_support.db"):
-
         self.db_path = str(db_path)
-
         self._initialize_database()
 
     def _get_connection(self):
 
-        connection = sqlite3.connect(self.db_path)
+        connection = sqlite3.connect(
+            self.db_path,
+            timeout=10
+        )
+
         connection.execute("PRAGMA foreign_keys = ON")
 
         return connection
@@ -69,6 +76,134 @@ class GmailService:
                 ON gmail_connections(google_email)
             """)
 
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS gmail_oauth_states (
+                    state_hash TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (user_id)
+                        REFERENCES users(id)
+                        ON DELETE CASCADE
+                )
+            """)
+
+            connection.execute("""
+                CREATE INDEX IF NOT EXISTS
+                idx_gmail_oauth_states_expiration
+                ON gmail_oauth_states(expires_at)
+            """)
+
+    # --------------------------------------------------
+    # OAUTH STATE MANAGEMENT
+    # --------------------------------------------------
+
+    def create_oauth_state(self, user_id: str) -> str:
+
+        if not user_id or not isinstance(user_id, str):
+            raise ValueError("Invalid user ID.")
+
+        state = secrets.token_urlsafe(32)
+
+        state_hash = hashlib.sha256(
+            state.encode()
+        ).hexdigest()
+
+        now = datetime.now(timezone.utc)
+
+        created_at = now.isoformat()
+
+        expires_at = (
+            now + timedelta(
+                minutes=self.OAUTH_STATE_TTL_MINUTES
+            )
+        ).isoformat()
+
+        with self._get_connection() as connection:
+
+            connection.execute("BEGIN IMMEDIATE")
+
+            # Remove expired states.
+            connection.execute("""
+                DELETE FROM gmail_oauth_states
+                WHERE expires_at <= ?
+            """, (created_at,))
+
+            # Keep only the newest active states for this user.
+            connection.execute("""
+                DELETE FROM gmail_oauth_states
+                WHERE user_id = ?
+                AND state_hash NOT IN (
+                    SELECT state_hash
+                    FROM gmail_oauth_states
+                    WHERE user_id = ?
+                    ORDER BY created_at DESC
+                    LIMIT ?
+                )
+            """, (
+                user_id,
+                user_id,
+                self.MAX_ACTIVE_OAUTH_STATES - 1
+            ))
+
+            connection.execute("""
+                INSERT INTO gmail_oauth_states (
+                    state_hash,
+                    user_id,
+                    expires_at,
+                    created_at
+                )
+                VALUES (?, ?, ?, ?)
+            """, (
+                state_hash,
+                user_id,
+                expires_at,
+                created_at
+            ))
+
+        return state
+
+    def consume_oauth_state(self, state: str) -> str | None:
+
+        if not state or not isinstance(state, str):
+            return None
+
+        state_hash = hashlib.sha256(
+            state.encode()
+        ).hexdigest()
+
+        now = datetime.now(timezone.utc).isoformat()
+
+        with self._get_connection() as connection:
+
+            connection.execute("BEGIN IMMEDIATE")
+
+            row = connection.execute("""
+                SELECT user_id, expires_at
+                FROM gmail_oauth_states
+                WHERE state_hash = ?
+            """, (state_hash,)).fetchone()
+
+            if row is None:
+                return None
+
+            user_id, expires_at = row
+
+            # Always consume the state, even if expired.
+            connection.execute("""
+                DELETE FROM gmail_oauth_states
+                WHERE state_hash = ?
+            """, (state_hash,))
+
+            if expires_at <= now:
+                return None
+
+            return user_id
+
+    # --------------------------------------------------
+    # GMAIL CONNECTION MANAGEMENT
+    # --------------------------------------------------
+
     def save_connection(
         self,
         user_id: str,
@@ -76,14 +211,21 @@ class GmailService:
         credentials: dict
     ) -> None:
 
-        if not user_id:
-            raise ValueError("User ID cannot be empty.")
+        if not user_id or not isinstance(user_id, str):
+            raise ValueError("Invalid user ID.")
 
-        if not google_email:
-            raise ValueError("Google email cannot be empty.")
+        if not google_email or not isinstance(google_email, str):
+            raise ValueError("Invalid Google email.")
+
+        normalized_email = google_email.strip().lower()
+
+        if not normalized_email or "@" not in normalized_email:
+            raise ValueError("Invalid Google email.")
 
         if not isinstance(credentials, dict) or not credentials:
-            raise ValueError("Credentials must be a non-empty dictionary.")
+            raise ValueError(
+                "Credentials must be a non-empty dictionary."
+            )
 
         credentials_json = json.dumps(
             credentials,
@@ -116,7 +258,7 @@ class GmailService:
                     updated_at = excluded.updated_at
             """, (
                 user_id,
-                google_email.strip().lower(),
+                normalized_email,
                 encrypted_credentials,
                 now,
                 now
@@ -124,7 +266,7 @@ class GmailService:
 
     def get_connection(self, user_id: str) -> dict | None:
 
-        if not user_id:
+        if not user_id or not isinstance(user_id, str):
             return None
 
         with self._get_connection() as connection:
@@ -152,6 +294,9 @@ class GmailService:
                 decrypted_credentials.decode()
             )
 
+            if not isinstance(credentials, dict):
+                raise ValueError("Invalid credentials format.")
+
         except (InvalidToken, ValueError, UnicodeDecodeError) as error:
 
             raise RuntimeError(
@@ -167,7 +312,7 @@ class GmailService:
 
     def is_connected(self, user_id: str) -> bool:
 
-        if not user_id:
+        if not user_id or not isinstance(user_id, str):
             return False
 
         with self._get_connection() as connection:
@@ -183,7 +328,7 @@ class GmailService:
 
     def delete_connection(self, user_id: str) -> bool:
 
-        if not user_id:
+        if not user_id or not isinstance(user_id, str):
             return False
 
         with self._get_connection() as connection:

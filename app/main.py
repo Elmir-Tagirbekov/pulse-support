@@ -10,6 +10,7 @@ from slowapi.errors import RateLimitExceeded
 from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
 from app.api.conversations import router as conversations_router
+from app.api.gmail import router as gmail_router
 
 from app.core.config import settings
 from app.core.limiter import limiter
@@ -57,6 +58,13 @@ tags_metadata = [
         )
     },
     {
+        "name": "Gmail Integration",
+        "description": (
+            "Connect and manage Gmail accounts through Google OAuth. "
+            "Check connection status and disconnect accounts."
+        )
+    },
+    {
         "name": "System",
         "description": (
             "System endpoints for checking API availability "
@@ -80,6 +88,8 @@ An AI-powered customer support backend built with FastAPI.
 - Secure password hashing with Argon2.
 - Conversation history and SQLite persistence.
 - Conversation management and pagination.
+- Gmail integration through Google OAuth 2.0.
+- Encrypted Gmail credential storage.
 - Request tracking with unique Request IDs.
 - Application logging and error handling.
 - Database health monitoring.
@@ -92,6 +102,7 @@ An AI-powered customer support backend built with FastAPI.
 - **Authentication:** Register, log in, and manage user identity.
 - **Chat:** Send messages and retrieve chat history.
 - **Conversations:** Manage stored conversations.
+- **Gmail Integration:** Connect and manage Gmail accounts.
 - **System:** Check API and database health.
 
 All responses use JSON unless the endpoint returns an empty response.
@@ -134,6 +145,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(chat_router)
 app.include_router(conversations_router)
+app.include_router(gmail_router)
 
 
 @app.get(
