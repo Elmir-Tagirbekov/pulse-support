@@ -1,16 +1,16 @@
+import base64
 import logging
-
-from datetime import datetime
-
 import requests
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from datetime import datetime
+from html.parser import HTMLParser
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 
-from google.auth.exceptions import GoogleAuthError
+from google.auth.exceptions import GoogleAuthError, RefreshError
 from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2.credentials import Credentials
-from google.auth.exceptions import RefreshError
 
 from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
@@ -42,16 +42,74 @@ GOOGLE_TOKEN_REVOKE_URL = (
 
 
 # --------------------------------------------------
+# HTML TEXT EXTRACTION
+# --------------------------------------------------
+
+class EmailHTMLParser(HTMLParser):
+
+    BLOCKED_TAGS = {
+        "script",
+        "style",
+        "head",
+        "iframe",
+        "object"
+    }
+
+    def __init__(self):
+        super().__init__()
+
+        self.text_parts = []
+        self.blocked_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+
+        if tag in self.BLOCKED_TAGS:
+            self.blocked_depth += 1
+
+        elif tag in {"p", "div", "br", "tr"}:
+            self.text_parts.append("\n")
+
+    def handle_endtag(self, tag):
+
+        if tag in self.BLOCKED_TAGS:
+            self.blocked_depth = max(
+                0,
+                self.blocked_depth - 1
+            )
+
+        elif tag in {"p", "div", "br", "tr"}:
+            self.text_parts.append("\n")
+
+    def handle_data(self, data):
+
+        if not self.blocked_depth:
+            self.text_parts.append(data)
+
+    def get_text(self):
+
+        return "\n".join(
+            line.strip()
+            for line in "".join(
+                self.text_parts
+            ).splitlines()
+            if line.strip()
+        )
+
+
+# --------------------------------------------------
 # GOOGLE OAUTH CONFIGURATION
 # --------------------------------------------------
 
-def create_google_flow(state: str | None = None) -> Flow:
+def create_google_flow(
+    state: str | None = None
+) -> Flow:
 
     if (
         not settings.GOOGLE_CLIENT_ID
         or not settings.GOOGLE_CLIENT_SECRET
         or not settings.GOOGLE_REDIRECT_URI
     ):
+
         raise RuntimeError(
             "Google OAuth credentials are not configured."
         )
@@ -98,7 +156,9 @@ def credentials_to_dict(credentials) -> dict:
     }
 
 
-def restore_credentials(credentials_data: dict) -> Credentials:
+def restore_credentials(
+    credentials_data: dict
+) -> Credentials:
 
     if not isinstance(credentials_data, dict):
         raise ValueError("Invalid credentials data.")
@@ -119,7 +179,9 @@ def restore_credentials(credentials_data: dict) -> Credentials:
     )
 
 
-def get_valid_credentials(user_id: str) -> Credentials:
+def get_valid_credentials(
+    user_id: str
+) -> Credentials:
 
     connection = gmail_service.get_connection(user_id)
 
@@ -140,7 +202,10 @@ def get_valid_credentials(user_id: str) -> Credentials:
             if not credentials.refresh_token:
                 raise HTTPException(
                     status_code=401,
-                    detail="Gmail authorization has expired. Reconnect Gmail."
+                    detail=(
+                        "Gmail authorization has expired. "
+                        "Reconnect Gmail."
+                    )
                 )
 
             credentials.refresh(
@@ -150,13 +215,18 @@ def get_valid_credentials(user_id: str) -> Credentials:
             gmail_service.save_connection(
                 user_id=user_id,
                 google_email=connection["google_email"],
-                credentials=credentials_to_dict(credentials)
+                credentials=credentials_to_dict(
+                    credentials
+                )
             )
 
         if not credentials.valid:
             raise HTTPException(
                 status_code=401,
-                detail="Gmail authorization is invalid. Reconnect Gmail."
+                detail=(
+                    "Gmail authorization is invalid. "
+                    "Reconnect Gmail."
+                )
             )
 
         return credentials
@@ -164,7 +234,12 @@ def get_valid_credentials(user_id: str) -> Credentials:
     except HTTPException:
         raise
 
-    except (RefreshError, GoogleAuthError, ValueError, TypeError):
+    except (
+        RefreshError,
+        GoogleAuthError,
+        ValueError,
+        TypeError
+    ):
 
         logger.warning(
             "event=gmail_credentials_refresh_failed user_id=%s",
@@ -173,8 +248,209 @@ def get_valid_credentials(user_id: str) -> Credentials:
 
         raise HTTPException(
             status_code=401,
-            detail="Could not refresh Gmail authorization. Reconnect Gmail."
+            detail=(
+                "Could not refresh Gmail authorization. "
+                "Reconnect Gmail."
+            )
         )
+
+
+# --------------------------------------------------
+# GMAIL CLIENT
+# --------------------------------------------------
+
+def get_gmail_client(user_id: str):
+
+    credentials = get_valid_credentials(user_id)
+
+    try:
+
+        return build(
+            "gmail",
+            "v1",
+            credentials=credentials,
+            cache_discovery=False
+        )
+
+    except GoogleAuthError:
+
+        logger.exception(
+            "event=gmail_client_creation_failed user_id=%s",
+            user_id
+        )
+
+        raise HTTPException(
+            status_code=502,
+            detail="Could not initialize Gmail API."
+        )
+
+
+# --------------------------------------------------
+# GMAIL API ERROR HANDLING
+# --------------------------------------------------
+
+def handle_gmail_error(
+    error: HttpError
+):
+
+    status_code = getattr(
+        error.resp,
+        "status",
+        500
+    )
+
+    logger.error(
+        "event=gmail_api_error status=%s",
+        status_code
+    )
+
+    if status_code == 401:
+
+        raise HTTPException(
+            status_code=401,
+            detail="Gmail authorization expired. Reconnect Gmail."
+        )
+
+    if status_code == 403:
+
+        raise HTTPException(
+            status_code=403,
+            detail="Gmail API access was denied."
+        )
+
+    if status_code == 404:
+
+        raise HTTPException(
+            status_code=404,
+            detail="Email not found."
+        )
+
+    if status_code == 429:
+
+        raise HTTPException(
+            status_code=429,
+            detail="Gmail API rate limit exceeded."
+        )
+
+    raise HTTPException(
+        status_code=502,
+        detail="Gmail API request failed."
+    )
+
+
+# --------------------------------------------------
+# EMAIL DATA HELPERS
+# --------------------------------------------------
+
+def decode_email_body(
+    encoded_body: str
+) -> str:
+
+    try:
+
+        decoded = base64.urlsafe_b64decode(
+            encoded_body + "=" * (
+                (4 - len(encoded_body) % 4) % 4
+            )
+        )
+
+        return decoded.decode(
+            "utf-8",
+            errors="replace"
+        )
+
+    except (ValueError, TypeError):
+
+        return ""
+
+
+def extract_headers(
+    payload: dict
+) -> dict:
+
+    headers = {}
+
+    for header in payload.get("headers", []):
+
+        name = header.get("name", "").lower()
+
+        if name in {
+            "from",
+            "to",
+            "subject",
+            "date"
+        }:
+
+            headers[name] = header.get("value", "")
+
+    return headers
+
+
+def extract_email_body(
+    payload: dict
+) -> str:
+
+    plain_text_parts = []
+    html_parts = []
+
+    def walk(part):
+
+        mime_type = part.get("mimeType", "")
+
+        body = part.get("body", {})
+        data = body.get("data")
+
+        if data:
+
+            decoded = decode_email_body(data)
+
+            if mime_type == "text/plain":
+                plain_text_parts.append(decoded)
+
+            elif mime_type == "text/html":
+                html_parts.append(decoded)
+
+        for child in part.get("parts", []):
+            walk(child)
+
+    walk(payload)
+
+    if plain_text_parts:
+
+        return "\n".join(plain_text_parts).strip()
+
+    if html_parts:
+
+        parser = EmailHTMLParser()
+
+        for html in html_parts:
+
+            parser.feed(html)
+
+        return parser.get_text()
+
+    return ""
+
+
+def format_email_metadata(
+    message: dict
+) -> dict:
+
+    payload = message.get("payload", {})
+
+    headers = extract_headers(payload)
+
+    return {
+        "id": message.get("id"),
+        "thread_id": message.get("threadId"),
+        "from": headers.get("from"),
+        "to": headers.get("to"),
+        "subject": headers.get("subject"),
+        "date": headers.get("date"),
+        "snippet": message.get("snippet", ""),
+        "labels": message.get("labelIds", []),
+        "internal_date": message.get("internalDate")
+    }
 
 
 # --------------------------------------------------
@@ -217,7 +493,7 @@ def connect_gmail(
 
     except (RuntimeError, ValueError):
 
-        logger.error(
+        logger.exception(
             "event=gmail_oauth_configuration_error user_id=%s",
             current_user["id"]
         )
@@ -255,7 +531,9 @@ def gmail_callback(
     if user_id is None:
         raise HTTPException(
             status_code=400,
-            detail="Invalid, expired, or already used OAuth state."
+            detail=(
+                "Invalid, expired, or already used OAuth state."
+            )
         )
 
     if error:
@@ -278,7 +556,7 @@ def gmail_callback(
 
     try:
 
-        flow = create_google_flow()
+        flow = create_google_flow(state)
 
         flow.fetch_token(
             code=code
@@ -307,7 +585,9 @@ def gmail_callback(
         gmail_service.save_connection(
             user_id=user_id,
             google_email=google_email,
-            credentials=credentials_to_dict(credentials)
+            credentials=credentials_to_dict(
+                credentials
+            )
         )
 
         logger.info(
@@ -332,7 +612,7 @@ def gmail_callback(
         OSError
     ):
 
-        logger.error(
+        logger.exception(
             "event=gmail_oauth_callback_failed user_id=%s",
             user_id
         )
@@ -372,6 +652,157 @@ def gmail_status(
 
 
 # --------------------------------------------------
+# LIST GMAIL EMAILS
+# --------------------------------------------------
+
+@router.get(
+    "/emails",
+    summary="Get Gmail messages"
+)
+@limiter.limit("30/minute")
+def get_gmail_emails(
+    request: Request,
+    q: str | None = Query(
+        default=None,
+        max_length=500,
+        description="Gmail search query."
+    ),
+    max_results: int = Query(
+        default=20,
+        ge=1,
+        le=50
+    ),
+    page_token: str | None = Query(
+        default=None,
+        max_length=2000
+    ),
+    current_user: dict = Depends(get_current_user)
+):
+
+    gmail_client = get_gmail_client(
+        current_user["id"]
+    )
+
+    try:
+
+        list_response = gmail_client.users().messages().list(
+            userId="me",
+            q=q,
+            maxResults=max_results,
+            pageToken=page_token
+        ).execute()
+
+        messages = []
+
+        for message in list_response.get("messages", []):
+
+            email = gmail_client.users().messages().get(
+                userId="me",
+                id=message["id"],
+                format="metadata",
+                metadataHeaders=[
+                    "From",
+                    "To",
+                    "Subject",
+                    "Date"
+                ]
+            ).execute()
+
+            messages.append(
+                format_email_metadata(email)
+            )
+
+        return {
+            "emails": messages,
+            "next_page_token": list_response.get(
+                "nextPageToken"
+            ),
+            "result_size_estimate": list_response.get(
+                "resultSizeEstimate",
+                0
+            )
+        }
+
+    except HttpError as error:
+
+        handle_gmail_error(error)
+
+    except requests.RequestException:
+
+        logger.exception(
+            "event=gmail_email_list_network_error user_id=%s",
+            current_user["id"]
+        )
+
+        raise HTTPException(
+            status_code=502,
+            detail="Could not connect to Gmail."
+        )
+
+
+# --------------------------------------------------
+# GET SINGLE GMAIL EMAIL
+# --------------------------------------------------
+
+@router.get(
+    "/emails/{message_id}",
+    summary="Get Gmail message details"
+)
+@limiter.limit("60/minute")
+def get_gmail_email(
+    request: Request,
+    message_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+
+    if not message_id or len(message_id) > 200:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid email ID."
+        )
+
+    gmail_client = get_gmail_client(
+        current_user["id"]
+    )
+
+    try:
+
+        message = gmail_client.users().messages().get(
+            userId="me",
+            id=message_id,
+            format="full"
+        ).execute()
+
+        email_data = format_email_metadata(message)
+
+        email_data["body"] = extract_email_body(
+            message.get("payload", {})
+        )
+
+        email_data["size_estimate"] = message.get(
+            "sizeEstimate"
+        )
+
+        return email_data
+
+    except HttpError as error:
+
+        handle_gmail_error(error)
+
+    except requests.RequestException:
+
+        logger.exception(
+            "event=gmail_email_detail_network_error user_id=%s",
+            current_user["id"]
+        )
+
+        raise HTTPException(
+            status_code=502,
+            detail="Could not connect to Gmail."
+        )
+
+
+# --------------------------------------------------
 # DISCONNECT GMAIL
 # --------------------------------------------------
 
@@ -408,7 +839,7 @@ def disconnect_gmail(
 
             response = requests.post(
                 GOOGLE_TOKEN_REVOKE_URL,
-                params={"token": token},
+                data={"token": token},
                 timeout=10
             )
 
@@ -421,7 +852,6 @@ def disconnect_gmail(
                 user_id
             )
 
-    # Always remove local credentials.
     gmail_service.delete_connection(user_id)
 
     logger.info(
@@ -432,5 +862,9 @@ def disconnect_gmail(
 
     return {
         "connected": False,
-        "message": "Gmail account disconnected successfully."
+        "token_revoked": revocation_succeeded,
+        "message": (
+            "Gmail disconnected. "
+            "Local credentials have been deleted."
+        )
     }
