@@ -336,6 +336,88 @@ export async function regenerateMessage(
 }
 
 
+// ==============================
+// Gmail API
+// ==============================
+
+
+// Get Gmail connection status
+export async function getGmailStatus() {
+  return apiRequest('/gmail/status', {
+    method: 'GET',
+  })
+}
+
+
+// Get Google authorization URL
+// Backend endpoint to be added: GET /gmail/connect/url
+export async function getGmailAuthorizationUrl() {
+  return apiRequest('/gmail/connect/url', {
+    method: 'GET',
+  })
+}
+
+
+// Start Gmail OAuth connection
+export async function connectGmail() {
+  const data = await getGmailAuthorizationUrl()
+
+  if (!data.authorization_url) {
+    throw new Error('Google authorization URL was not returned.')
+  }
+
+  window.location.assign(data.authorization_url)
+}
+
+
+// Get Gmail messages
+export async function getGmailEmails(
+  query = '',
+  maxResults = 20,
+  pageToken = null
+) {
+  const params = new URLSearchParams({
+    max_results: String(maxResults),
+  })
+
+  if (query.trim()) {
+    params.set('q', query.trim())
+  }
+
+  if (pageToken) {
+    params.set('page_token', pageToken)
+  }
+
+  return apiRequest(`/gmail/emails?${params.toString()}`, {
+    method: 'GET',
+  })
+}
+
+
+// Get a single Gmail message
+export async function getGmailEmail(messageId) {
+  return apiRequest(
+    `/gmail/emails/${encodeURIComponent(messageId)}`,
+    {
+      method: 'GET',
+    }
+  )
+}
+
+
+// Disconnect Gmail account
+export async function disconnectGmail() {
+  return apiRequest('/gmail/disconnect', {
+    method: 'DELETE',
+  })
+}
+
+
+// ==============================
+// Authentication utilities
+// ==============================
+
+
 // Get the stored authentication token
 export function getAuthToken() {
   return sessionStorage.getItem(TOKEN_KEY)

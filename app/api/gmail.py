@@ -458,6 +458,52 @@ def format_email_metadata(
 # --------------------------------------------------
 
 @router.get(
+    "/connect/url",
+    summary="Get Gmail OAuth authorization URL"
+)
+@limiter.limit("5/minute")
+def get_gmail_authorization_url(
+    request: Request,
+    current_user: dict = Depends(get_current_user)
+):
+
+    try:
+
+        state = gmail_service.create_oauth_state(
+            current_user["id"]
+        )
+
+        flow = create_google_flow(state)
+
+        authorization_url, _ = flow.authorization_url(
+            access_type="offline",
+            include_granted_scopes="true",
+            prompt="consent"
+        )
+
+        logger.info(
+            "event=gmail_oauth_url_created user_id=%s",
+            current_user["id"]
+        )
+
+        return {
+            "authorization_url": authorization_url
+        }
+
+    except (RuntimeError, ValueError):
+
+        logger.exception(
+            "event=gmail_oauth_configuration_error user_id=%s",
+            current_user["id"]
+        )
+
+        raise HTTPException(
+            status_code=503,
+            detail="Gmail integration is not configured."
+        )
+
+
+@router.get(
     "/connect",
     summary="Start Gmail OAuth connection"
 )
