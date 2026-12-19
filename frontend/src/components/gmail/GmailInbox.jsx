@@ -158,7 +158,9 @@ function GmailInbox() {
     setError('')
 
     try {
-      await connectGmail()
+      const data = await connectGmail()
+
+      window.location.assign(data.authorization_url)
     } catch (err) {
       setError(err.message)
       setActionLoading(false)

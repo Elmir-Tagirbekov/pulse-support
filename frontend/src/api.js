@@ -350,7 +350,6 @@ export async function getGmailStatus() {
 
 
 // Get Google authorization URL
-// Backend endpoint to be added: GET /gmail/connect/url
 export async function getGmailAuthorizationUrl() {
   return apiRequest('/gmail/connect/url', {
     method: 'GET',
@@ -366,7 +365,7 @@ export async function connectGmail() {
     throw new Error('Google authorization URL was not returned.')
   }
 
-  window.location.assign(data.authorization_url)
+  return data
 }
 
 
