@@ -6,6 +6,7 @@ import {
   getGmailEmail,
   getGmailEmails,
   getGmailStatus,
+  analyzeGmailEmail,
 } from '../../api'
 
 import './GmailInbox.css'
@@ -40,6 +41,11 @@ function getSenderName(sender = '') {
 }
 
 
+function getPriorityClass(priority = '') {
+  return priority.toLowerCase()
+}
+
+
 function GmailInbox() {
   const [status, setStatus] = useState({
     connected: false,
@@ -70,6 +76,11 @@ function GmailInbox() {
 
   const [actionLoading, setActionLoading] = useState(false)
 
+  // AI Analyzer state
+  const [analysis, setAnalysis] = useState(null)
+  const [analyzing, setAnalyzing] = useState(false)
+  const [copySuccess, setCopySuccess] = useState(false)
+
 
   const loadStatus = useCallback(async () => {
     setLoadingStatus(true)
@@ -93,6 +104,7 @@ function GmailInbox() {
     setLoadingEmails(true)
     setError('')
     setSelectedEmail(null)
+    setAnalysis(null)
 
     try {
       const data = await getGmailEmails(
@@ -188,6 +200,7 @@ function GmailInbox() {
 
       setEmails([])
       setSelectedEmail(null)
+      setAnalysis(null)
       setPageTokens([null])
       setCurrentPage(0)
       setNextPageToken(null)
@@ -210,6 +223,8 @@ function GmailInbox() {
 
   async function handleSelectEmail(email) {
     setSelectedEmail(null)
+    setAnalysis(null)
+    setCopySuccess(false)
     setLoadingDetails(true)
     setError('')
 
@@ -220,6 +235,45 @@ function GmailInbox() {
       setError(err.message)
     } finally {
       setLoadingDetails(false)
+    }
+  }
+
+
+  async function handleAnalyzeEmail() {
+    if (!selectedEmail?.id) return
+
+    setAnalyzing(true)
+    setAnalysis(null)
+    setError('')
+    setCopySuccess(false)
+
+    try {
+      const data = await analyzeGmailEmail(selectedEmail.id)
+
+      setAnalysis(data.analysis)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setAnalyzing(false)
+    }
+  }
+
+
+  async function handleCopyReply() {
+    const reply = analysis?.suggested_reply
+
+    if (!reply) return
+
+    try {
+      await navigator.clipboard.writeText(reply)
+
+      setCopySuccess(true)
+
+      window.setTimeout(() => {
+        setCopySuccess(false)
+      }, 2500)
+    } catch {
+      setError('Unable to copy the reply. Please copy it manually.')
     }
   }
 
@@ -501,7 +555,10 @@ function GmailInbox() {
 
                   <button
                     className="gmail-back-button"
-                    onClick={() => setSelectedEmail(null)}
+                    onClick={() => {
+                      setSelectedEmail(null)
+                      setAnalysis(null)
+                    }}
                   >
                     ← Back to inbox
                   </button>
@@ -529,6 +586,136 @@ function GmailInbox() {
 
                   <div className="gmail-email-body">
                     {selectedEmail.body || 'This email has no readable text content.'}
+                  </div>
+
+
+                  {/* AI EMAIL ANALYZER */}
+
+                  <div className="gmail-analyzer">
+
+                    <div className="gmail-analyzer-header">
+                      <div>
+                        <div className="gmail-eyebrow">
+                          PULSE AI
+                        </div>
+
+                        <h3>AI Email Analysis</h3>
+                      </div>
+
+                      <span className="gmail-ai-badge">
+                        ✦ Gemini
+                      </span>
+                    </div>
+
+                    <p className="gmail-analyzer-description">
+                      Analyze this email and generate a suggested customer reply.
+                    </p>
+
+                    <button
+                      className="gmail-analyze-button"
+                      onClick={handleAnalyzeEmail}
+                      disabled={analyzing}
+                    >
+                      {analyzing
+                        ? 'Analyzing email...'
+                        : analysis
+                          ? '↻ Analyze again'
+                          : '✦ Analyze with AI'}
+                    </button>
+
+
+                    {analyzing && (
+                      <div className="gmail-analysis-loading">
+                        <div className="gmail-analysis-spinner" />
+                        <span>
+                          Gemini is analyzing the email...
+                        </span>
+                      </div>
+                    )}
+
+
+                    {analysis && (
+
+                      <div className="gmail-analysis-results">
+
+                        <div className="gmail-analysis-grid">
+
+                          <div className="gmail-analysis-card">
+                            <span>Category</span>
+                            <strong>{analysis.category || 'Unknown'}</strong>
+                          </div>
+
+                          <div className="gmail-analysis-card">
+                            <span>Priority</span>
+
+                            <strong
+                              className={`gmail-priority ${getPriorityClass(
+                                analysis.priority
+                              )}`}
+                            >
+                              {analysis.priority || 'Unknown'}
+                            </strong>
+                          </div>
+
+                          <div className="gmail-analysis-card">
+                            <span>Sentiment</span>
+                            <strong>{analysis.sentiment || 'Unknown'}</strong>
+                          </div>
+
+                        </div>
+
+
+                        <div className="gmail-analysis-section">
+                          <h4>Customer intent</h4>
+
+                          <p>
+                            {analysis.customer_intent || 'No information available.'}
+                          </p>
+                        </div>
+
+
+                        <div className="gmail-analysis-section">
+                          <h4>Email summary</h4>
+
+                          <p>
+                            {analysis.summary || 'No summary available.'}
+                          </p>
+                        </div>
+
+
+                        <div className="gmail-suggested-reply">
+
+                          <div className="gmail-suggested-reply-header">
+                            <h4>Suggested Reply</h4>
+
+                            <span>AI generated</span>
+                          </div>
+
+                          <div className="gmail-suggested-reply-content">
+                            {analysis.suggested_reply || 'No reply generated.'}
+                          </div>
+
+                          {analysis.suggested_reply && (
+                            <button
+                              className="gmail-copy-button"
+                              onClick={handleCopyReply}
+                            >
+                              {copySuccess
+                                ? '✓ Copied!'
+                                : 'Copy Reply'}
+                            </button>
+                          )}
+
+                        </div>
+
+                        <div className="gmail-analysis-disclaimer">
+                          Review the suggested reply before sending it to the customer.
+                        </div>
+
+                      </div>
+
+                    )}
+
                   </div>
 
                 </div>

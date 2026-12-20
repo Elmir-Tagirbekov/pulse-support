@@ -404,6 +404,17 @@ export async function getGmailEmail(messageId) {
 }
 
 
+// Analyze a Gmail message using AI
+export async function analyzeGmailEmail(messageId) {
+  return apiRequest(
+    `/gmail/emails/${encodeURIComponent(messageId)}/analyze`,
+    {
+      method: 'POST',
+    }
+  )
+}
+
+
 // Disconnect Gmail account
 export async function disconnectGmail() {
   return apiRequest('/gmail/disconnect', {
