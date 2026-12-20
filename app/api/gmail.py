@@ -2,6 +2,11 @@ import base64
 import logging
 import requests
 
+from app.services.email_analysis_service import (
+    email_analysis_service
+)
+from app.agents.email_analyzer import EmailAnalyzerError
+
 from datetime import datetime
 from html.parser import HTMLParser
 
@@ -864,6 +869,98 @@ def get_gmail_email(
 
         logger.exception(
             "event=gmail_email_detail_network_error user_id=%s",
+            current_user["id"]
+        )
+
+        raise HTTPException(
+            status_code=502,
+            detail="Could not connect to Gmail."
+        )
+
+
+# --------------------------------------------------
+# AI EMAIL ANALYSIS
+# --------------------------------------------------
+
+@router.post(
+    "/emails/{message_id}/analyze",
+    summary="Analyze Gmail email with AI"
+)
+@limiter.limit("20/minute")
+def analyze_gmail_email(
+    request: Request,
+    message_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+
+    if not message_id or len(message_id) > 200:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid email ID."
+        )
+
+    gmail_client = get_gmail_client(
+        current_user["id"]
+    )
+
+    try:
+
+        message = gmail_client.users().messages().get(
+            userId="me",
+            id=message_id,
+            format="full"
+        ).execute()
+
+        email_data = format_email_metadata(message)
+
+        subject = email_data.get("subject") or "(No subject)"
+
+        body = extract_email_body(
+            message.get("payload", {})
+        )
+
+        if not body.strip():
+            raise HTTPException(
+                status_code=422,
+                detail="Email does not contain readable text."
+            )
+
+        analysis = email_analysis_service.analyze_email(
+            subject=subject,
+            body=body
+        )
+
+        logger.info(
+            "event=gmail_email_analyzed user_id=%s",
+            current_user["id"]
+        )
+
+        return {
+            "email_id": message_id,
+            "subject": subject,
+            "analysis": analysis
+        }
+
+    except EmailAnalyzerError as error:
+
+        logger.exception(
+            "event=gmail_email_analysis_failed user_id=%s",
+            current_user["id"]
+        )
+
+        raise HTTPException(
+            status_code=error.status_code,
+            detail=str(error)
+        )
+
+    except HttpError as error:
+
+        handle_gmail_error(error)
+
+    except requests.RequestException:
+
+        logger.exception(
+            "event=gmail_email_analysis_network_error user_id=%s",
             current_user["id"]
         )
 
