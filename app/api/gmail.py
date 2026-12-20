@@ -101,7 +101,8 @@ class EmailHTMLParser(HTMLParser):
 # --------------------------------------------------
 
 def create_google_flow(
-    state: str | None = None
+    state: str | None = None,
+    code_verifier: str | None = None
 ) -> Flow:
 
     if (
@@ -129,7 +130,9 @@ def create_google_flow(
     flow = Flow.from_client_config(
         client_config,
         scopes=GMAIL_SCOPES,
-        state=state
+        state=state,
+        code_verifier=code_verifier,
+        autogenerate_code_verifier=code_verifier is None
     )
 
     flow.redirect_uri = settings.GOOGLE_REDIRECT_URI
@@ -424,7 +427,6 @@ def extract_email_body(
         parser = EmailHTMLParser()
 
         for html in html_parts:
-
             parser.feed(html)
 
         return parser.get_text()
@@ -481,6 +483,14 @@ def get_gmail_authorization_url(
             prompt="consent"
         )
 
+        if not gmail_service.save_oauth_code_verifier(
+            state,
+            flow.code_verifier
+        ):
+            raise RuntimeError(
+                "Could not save Gmail OAuth code verifier."
+            )
+
         logger.info(
             "event=gmail_oauth_url_created user_id=%s",
             current_user["id"]
@@ -527,6 +537,14 @@ def connect_gmail(
             prompt="consent"
         )
 
+        if not gmail_service.save_oauth_code_verifier(
+            state,
+            flow.code_verifier
+        ):
+            raise RuntimeError(
+                "Could not save Gmail OAuth code verifier."
+            )
+
         logger.info(
             "event=gmail_oauth_started user_id=%s",
             current_user["id"]
@@ -572,15 +590,19 @@ def gmail_callback(
             detail="Missing OAuth state."
         )
 
-    user_id = gmail_service.consume_oauth_state(state)
+    oauth_data = gmail_service.consume_oauth_state_with_verifier(
+        state
+    )
 
-    if user_id is None:
+    if oauth_data is None:
         raise HTTPException(
             status_code=400,
             detail=(
                 "Invalid, expired, or already used OAuth state."
             )
         )
+
+    user_id, code_verifier = oauth_data
 
     if error:
 
@@ -602,7 +624,10 @@ def gmail_callback(
 
     try:
 
-        flow = create_google_flow(state)
+        flow = create_google_flow(
+            state=state,
+            code_verifier=code_verifier
+        )
 
         flow.fetch_token(
             code=code

@@ -389,12 +389,13 @@
 
 .gmail-email-snippet {
   display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
   color: #64748b;
   font-size: 11px;
   line-height: 1.5;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 .gmail-details-panel {

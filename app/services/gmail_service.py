@@ -80,6 +80,7 @@ class GmailService:
                 CREATE TABLE IF NOT EXISTS gmail_oauth_states (
                     state_hash TEXT PRIMARY KEY,
                     user_id TEXT NOT NULL,
+                    code_verifier TEXT,
                     expires_at TEXT NOT NULL,
                     created_at TEXT NOT NULL,
                     FOREIGN KEY (user_id)
@@ -87,6 +88,20 @@ class GmailService:
                         ON DELETE CASCADE
                 )
             """)
+
+            # Migration for existing databases.
+            columns = {
+                row[1]
+                for row in connection.execute(
+                    "PRAGMA table_info(gmail_oauth_states)"
+                ).fetchall()
+            }
+
+            if "code_verifier" not in columns:
+                connection.execute("""
+                    ALTER TABLE gmail_oauth_states
+                    ADD COLUMN code_verifier TEXT
+                """)
 
             connection.execute("""
                 CREATE INDEX IF NOT EXISTS
@@ -123,13 +138,11 @@ class GmailService:
 
             connection.execute("BEGIN IMMEDIATE")
 
-            # Remove expired states.
             connection.execute("""
                 DELETE FROM gmail_oauth_states
                 WHERE expires_at <= ?
             """, (created_at,))
 
-            # Keep only the newest active states for this user.
             connection.execute("""
                 DELETE FROM gmail_oauth_states
                 WHERE user_id = ?
@@ -150,10 +163,11 @@ class GmailService:
                 INSERT INTO gmail_oauth_states (
                     state_hash,
                     user_id,
+                    code_verifier,
                     expires_at,
                     created_at
                 )
-                VALUES (?, ?, ?, ?)
+                VALUES (?, ?, NULL, ?, ?)
             """, (
                 state_hash,
                 user_id,
@@ -163,7 +177,45 @@ class GmailService:
 
         return state
 
-    def consume_oauth_state(self, state: str) -> str | None:
+    def save_oauth_code_verifier(
+        self,
+        state: str,
+        code_verifier: str
+    ) -> bool:
+
+        if (
+            not state
+            or not isinstance(state, str)
+            or not code_verifier
+            or not isinstance(code_verifier, str)
+        ):
+            return False
+
+        state_hash = hashlib.sha256(
+            state.encode()
+        ).hexdigest()
+
+        now = datetime.now(timezone.utc).isoformat()
+
+        with self._get_connection() as connection:
+
+            result = connection.execute("""
+                UPDATE gmail_oauth_states
+                SET code_verifier = ?
+                WHERE state_hash = ?
+                AND expires_at > ?
+            """, (
+                code_verifier,
+                state_hash,
+                now
+            ))
+
+            return result.rowcount > 0
+
+    def consume_oauth_state_with_verifier(
+        self,
+        state: str
+    ) -> tuple[str, str] | None:
 
         if not state or not isinstance(state, str):
             return None
@@ -179,7 +231,10 @@ class GmailService:
             connection.execute("BEGIN IMMEDIATE")
 
             row = connection.execute("""
-                SELECT user_id, expires_at
+                SELECT
+                    user_id,
+                    code_verifier,
+                    expires_at
                 FROM gmail_oauth_states
                 WHERE state_hash = ?
             """, (state_hash,)).fetchone()
@@ -187,7 +242,7 @@ class GmailService:
             if row is None:
                 return None
 
-            user_id, expires_at = row
+            user_id, code_verifier, expires_at = row
 
             # Always consume the state, even if expired.
             connection.execute("""
@@ -198,7 +253,19 @@ class GmailService:
             if expires_at <= now:
                 return None
 
-            return user_id
+            if not code_verifier:
+                return None
+
+            return user_id, code_verifier
+
+    def consume_oauth_state(self, state: str) -> str | None:
+
+        result = self.consume_oauth_state_with_verifier(state)
+
+        if result is None:
+            return None
+
+        return result[0]
 
     # --------------------------------------------------
     # GMAIL CONNECTION MANAGEMENT

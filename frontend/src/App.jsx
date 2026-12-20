@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+
 import {
   getConversations,
   getConversation,
@@ -7,7 +8,9 @@ import {
   renameConversation,
   getDashboardStats,
 } from './api.js'
+
 import ChatAssistant from './ChatAssistant.jsx'
+import GmailInbox from './components/gmail/GmailInbox.jsx'
 
 const PAGE_SIZE = 20
 
@@ -33,17 +36,62 @@ function getConversationTitle(conversation) {
 
 function Icon({ name, size = 20 }) {
   const paths = {
-    grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /></>,
-    chat: <><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z" /></>,
-    inbox: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 13h5l2 3h4l2-3h5" /></>,
-    users: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="10" cy="7" r="4" /><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>,
-    bot: <><rect x="3" y="7" width="18" height="14" rx="3" /><path d="M12 3v4M8 13h.01M16 13h.01M9 17h6" /></>,
-    chart: <><path d="M3 3v18h18" /><path d="m19 9-5 5-4-4-5 5" /></>,
-    settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2Z" /></>,
-    search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
-    check: <><path d="m5 12 4 4L19 6" /></>,
-    clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
-    more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
+    grid: <>
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+    </>,
+
+    chat: <>
+      <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z" />
+    </>,
+
+    inbox: <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 13h5l2 3h4l2-3h5" />
+    </>,
+
+    users: <>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+      <circle cx="10" cy="7" r="4" />
+      <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+    </>,
+
+    bot: <>
+      <rect x="3" y="7" width="18" height="14" rx="3" />
+      <path d="M12 3v4M8 13h.01M16 13h.01M9 17h6" />
+    </>,
+
+    chart: <>
+      <path d="M3 3v18h18" />
+      <path d="m19 9-5 5-4-4-5 5" />
+    </>,
+
+    settings: <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2Z" />
+    </>,
+
+    search: <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-4-4" />
+    </>,
+
+    check: <>
+      <path d="m5 12 4 4L19 6" />
+    </>,
+
+    clock: <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>,
+
+    more: <>
+      <circle cx="5" cy="12" r="1" />
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="19" cy="12" r="1" />
+    </>,
   }
 
   return (
@@ -70,15 +118,20 @@ function Sidebar({ total, activePage, onNavigate }) {
         <div className="brand-icon">
           <span>✦</span>
         </div>
-        <span>pulse<span className="brand-light">support</span></span>
+
+        <span>
+          pulse<span className="brand-light">support</span>
+        </span>
       </div>
 
       <div className="workspace">
         <div className="workspace-avatar">P</div>
+
         <div className="workspace-info">
           <strong>Pulse Workspace</strong>
           <span>Free plan</span>
         </div>
+
         <span className="workspace-arrow">⌄</span>
       </div>
 
@@ -97,18 +150,38 @@ function Sidebar({ total, activePage, onNavigate }) {
           <span>Dashboard</span>
         </a>
 
-        <a href="#conversations" className="nav-item">
+        <a
+          href="#conversations"
+          className={`nav-item ${activePage === 'conversations' ? 'active' : ''}`}
+          onClick={(event) => {
+            event.preventDefault()
+            onNavigate('conversations')
+          }}
+        >
           <Icon name="chat" />
           <span>Conversations</span>
           <span className="nav-count">{total ?? 0}</span>
         </a>
 
-        <a href="#inbox" className="nav-item">
+        {/* FIXED: Gmail Inbox navigation */}
+
+        <a
+          href="#inbox"
+          className={`nav-item ${activePage === 'inbox' ? 'active' : ''}`}
+          onClick={(event) => {
+            event.preventDefault()
+            onNavigate('inbox')
+          }}
+        >
           <Icon name="inbox" />
           <span>Inbox</span>
         </a>
 
-        <a href="#customers" className="nav-item">
+        <a
+          href="#customers"
+          className="nav-item"
+          onClick={(event) => event.preventDefault()}
+        >
           <Icon name="users" />
           <span>Customers</span>
         </a>
@@ -130,14 +203,22 @@ function Sidebar({ total, activePage, onNavigate }) {
           <span className="ai-badge">AI</span>
         </a>
 
-        <a href="#analytics" className="nav-item">
+        <a
+          href="#analytics"
+          className="nav-item"
+          onClick={(event) => event.preventDefault()}
+        >
           <Icon name="chart" />
           <span>Analytics</span>
         </a>
       </div>
 
       <div className="sidebar-bottom">
-        <a href="#settings" className="nav-item">
+        <a
+          href="#settings"
+          className="nav-item"
+          onClick={(event) => event.preventDefault()}
+        >
           <Icon name="settings" />
           <span>Settings</span>
         </a>
@@ -146,10 +227,12 @@ function Sidebar({ total, activePage, onNavigate }) {
 
         <div className="profile">
           <div className="profile-avatar">E</div>
+
           <div className="profile-info">
             <strong>Workspace Admin</strong>
             <span>Administrator</span>
           </div>
+
           <Icon name="more" size={18} />
         </div>
       </div>
@@ -162,6 +245,7 @@ function StatCard({ stat }) {
     <div className="stat-card">
       <div className="stat-top">
         <span className="stat-label">{stat.label}</span>
+
         <div className={`stat-icon ${stat.color}`}>
           <Icon name={stat.icon} size={19} />
         </div>
@@ -227,6 +311,7 @@ function ActivityChart({ activity = [] }) {
           <div className="chart-bars">
             {activity.map((item) => {
               const count = item.conversations || 0
+
               const height = count === 0
                 ? 0
                 : Math.max(4, (count / maxCount) * 100)
@@ -328,23 +413,24 @@ function RecentConversations({
           <p>Your latest conversations from the database</p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-          <span className="view-all">
-            {total} found
-          </span>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '14px',
+          flexWrap: 'wrap',
+        }}>
+          <span className="view-all">{total} found</span>
 
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '9px',
-              background: '#f8f8fc',
-              border: '1px solid #e9e9f1',
-              borderRadius: '9px',
-              padding: '0 12px',
-              minWidth: '230px',
-            }}
-          >
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '9px',
+            background: '#f8f8fc',
+            border: '1px solid #e9e9f1',
+            borderRadius: '9px',
+            padding: '0 12px',
+            minWidth: '230px',
+          }}>
             <Icon name="search" size={17} />
 
             <input
@@ -401,16 +487,26 @@ function RecentConversations({
       )}
 
       {loading && (
-        <div style={{ padding: '35px 10px', textAlign: 'center', color: '#85879a', fontSize: '12px' }}>
+        <div style={{
+          padding: '35px 10px',
+          textAlign: 'center',
+          color: '#85879a',
+          fontSize: '12px',
+        }}>
           Loading conversations...
         </div>
       )}
 
       {!loading && error && (
         <div style={{ padding: '30px 10px', textAlign: 'center' }}>
-          <p style={{ color: '#d45b6b', fontSize: '12px', marginBottom: '14px' }}>
+          <p style={{
+            color: '#d45b6b',
+            fontSize: '12px',
+            marginBottom: '14px',
+          }}>
             {error}
           </p>
+
           <button className="new-conversation" onClick={onRetry}>
             Try again
           </button>
@@ -418,7 +514,12 @@ function RecentConversations({
       )}
 
       {!loading && !error && conversations.length === 0 && (
-        <div style={{ padding: '35px 10px', textAlign: 'center', color: '#85879a', fontSize: '12px' }}>
+        <div style={{
+          padding: '35px 10px',
+          textAlign: 'center',
+          color: '#85879a',
+          fontSize: '12px',
+        }}>
           {search.trim()
             ? `No conversations found for "${search}".`
             : 'No conversations yet. Start a conversation through the AI Assistant.'}
@@ -441,8 +542,11 @@ function RecentConversations({
 
             <tbody>
               {conversations.map((conversation) => {
-                const isDeleting = deletingConversationId === conversation.id
-                const isEditing = editingConversationId === conversation.id
+                const isDeleting =
+                  deletingConversationId === conversation.id
+
+                const isEditing =
+                  editingConversationId === conversation.id
 
                 return (
                   <tr
@@ -461,7 +565,9 @@ function RecentConversations({
                     }}
                     tabIndex={0}
                     aria-label={`Open conversation ${conversation.id}`}
-                    style={{ cursor: isEditing ? 'default' : 'pointer' }}
+                    style={{
+                      cursor: isEditing ? 'default' : 'pointer',
+                    }}
                   >
                     <td>
                       <div className="customer-cell">
@@ -469,7 +575,10 @@ function RecentConversations({
                           PS
                         </div>
 
-                        <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{
+                          minWidth: 0,
+                          flex: 1,
+                        }}>
                           {isEditing ? (
                             <input
                               type="text"
@@ -547,14 +656,12 @@ function RecentConversations({
                     </td>
 
                     <td>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '7px',
-                          flexWrap: 'wrap',
-                        }}
-                      >
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '7px',
+                        flexWrap: 'wrap',
+                      }}>
                         {isEditing ? (
                           <>
                             <button
@@ -659,22 +766,27 @@ function RecentConversations({
       )}
 
       {!loading && !error && total > 0 && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '14px',
-            padding: '18px 20px',
-            borderTop: '1px solid #eeeef4',
-          }}
-        >
-          <span style={{ fontSize: '12px', color: '#85879a' }}>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '14px',
+          padding: '18px 20px',
+          borderTop: '1px solid #eeeef4',
+        }}>
+          <span style={{
+            fontSize: '12px',
+            color: '#85879a',
+          }}>
             Showing {firstItem}–{lastItem} of {total} conversations
           </span>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+          }}>
             <button
               type="button"
               onClick={() => onPageChange(currentPage - 1)}
@@ -693,7 +805,11 @@ function RecentConversations({
               ← Previous
             </button>
 
-            <span style={{ fontSize: '12px', color: '#45465c', whiteSpace: 'nowrap' }}>
+            <span style={{
+              fontSize: '12px',
+              color: '#45465c',
+              whiteSpace: 'nowrap',
+            }}>
               Page {currentPage + 1} of {totalPages}
             </span>
 
@@ -731,7 +847,13 @@ function ConversationDetails({
 }) {
   if (loading) {
     return (
-      <div className="conversations-card" style={{ padding: '45px 20px', textAlign: 'center' }}>
+      <div
+        className="conversations-card"
+        style={{
+          padding: '45px 20px',
+          textAlign: 'center',
+        }}
+      >
         <p>Loading conversation...</p>
       </div>
     )
@@ -739,11 +861,16 @@ function ConversationDetails({
 
   if (error) {
     return (
-      <div className="conversations-card" style={{ padding: '30px 20px' }}>
+      <div
+        className="conversations-card"
+        style={{ padding: '30px 20px' }}
+      >
         <p style={{ color: '#d45b6b' }}>{error}</p>
+
         <button className="new-conversation" onClick={onRetry}>
           Try again
         </button>
+
         <button
           className="period-button"
           onClick={onBack}
@@ -759,7 +886,12 @@ function ConversationDetails({
 
   return (
     <section>
-      <div style={{ marginBottom: '20px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+      <div style={{
+        marginBottom: '20px',
+        display: 'flex',
+        gap: '10px',
+        flexWrap: 'wrap',
+      }}>
         <button
           className="period-button"
           onClick={onBack}
@@ -776,11 +908,18 @@ function ConversationDetails({
         </button>
       </div>
 
-      <div className="conversations-card" style={{ padding: '24px' }}>
+      <div
+        className="conversations-card"
+        style={{ padding: '24px' }}
+      >
         <div className="card-heading">
           <div>
             <h3>{getConversationTitle(conversation)}</h3>
-            <p style={{ overflowWrap: 'anywhere', marginTop: '8px' }}>
+
+            <p style={{
+              overflowWrap: 'anywhere',
+              marginTop: '8px',
+            }}>
               ID: {conversation.id}
             </p>
           </div>
@@ -791,44 +930,62 @@ function ConversationDetails({
           </span>
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '24px',
-            padding: '16px 0',
-            borderBottom: '1px solid #eeeef4',
-            color: '#85879a',
-            fontSize: '12px',
-          }}
-        >
+        <div style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '24px',
+          padding: '16px 0',
+          borderBottom: '1px solid #eeeef4',
+          color: '#85879a',
+          fontSize: '12px',
+        }}>
           <div>
-            <strong style={{ display: 'block', color: '#292940', marginBottom: '5px' }}>
+            <strong style={{
+              display: 'block',
+              color: '#292940',
+              marginBottom: '5px',
+            }}>
               Created
             </strong>
+
             {formatDate(conversation.created_at)}
           </div>
 
           <div>
-            <strong style={{ display: 'block', color: '#292940', marginBottom: '5px' }}>
+            <strong style={{
+              display: 'block',
+              color: '#292940',
+              marginBottom: '5px',
+            }}>
               Last updated
             </strong>
+
             {formatDate(conversation.updated_at)}
           </div>
         </div>
 
         <div style={{ paddingTop: '22px' }}>
-          <h3 style={{ fontSize: '15px', marginBottom: '18px' }}>
+          <h3 style={{
+            fontSize: '15px',
+            marginBottom: '18px',
+          }}>
             Messages
           </h3>
 
           {(!conversation.messages || conversation.messages.length === 0) && (
-            <p style={{ color: '#85879a', fontSize: '13px' }}>
+            <p style={{
+              color: '#85879a',
+              fontSize: '13px',
+            }}>
               This conversation has no messages.
             </p>
           )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '16px',
+          }}>
             {(conversation.messages || []).map((message, index) => {
               const isUser = message.role === 'user'
               const isAssistant = message.role === 'assistant'
@@ -851,21 +1008,27 @@ function ConversationDetails({
                     border: '1px solid #eeeef4',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '9px' }}>
-                    <strong style={{ fontSize: '12px', color: isUser ? '#6d5ce8' : '#292940' }}>
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    marginBottom: '9px',
+                  }}>
+                    <strong style={{
+                      fontSize: '12px',
+                      color: isUser ? '#6d5ce8' : '#292940',
+                    }}>
                       {roleLabel}
                     </strong>
                   </div>
 
-                  <div
-                    style={{
-                      fontSize: '13px',
-                      lineHeight: '1.7',
-                      color: '#45465c',
-                      whiteSpace: 'pre-wrap',
-                      overflowWrap: 'anywhere',
-                    }}
-                  >
+                  <div style={{
+                    fontSize: '13px',
+                    lineHeight: '1.7',
+                    color: '#45465c',
+                    whiteSpace: 'pre-wrap',
+                    overflowWrap: 'anywhere',
+                  }}>
                     {message.content}
                   </div>
                 </div>
@@ -880,6 +1043,7 @@ function ConversationDetails({
 
 function App() {
   const [activePage, setActivePage] = useState('dashboard')
+
   const [conversations, setConversations] = useState([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -896,6 +1060,7 @@ function App() {
   const [selectedConversation, setSelectedConversation] = useState(null)
   const [conversationLoading, setConversationLoading] = useState(false)
   const [conversationError, setConversationError] = useState('')
+
   const [assistantConversationId, setAssistantConversationId] = useState(null)
 
   const [deletingConversationId, setDeletingConversationId] = useState(null)
@@ -1032,6 +1197,7 @@ function App() {
       await deleteConversation(conversationId)
 
       const updatedTotal = Math.max(0, total - 1)
+
       const updatedTotalPages = Math.max(
         1,
         Math.ceil(updatedTotal / PAGE_SIZE)
@@ -1097,7 +1263,9 @@ function App() {
   const stats = [
     {
       label: 'Total conversations',
-      value: statsLoading ? '...' : (dashboardStats?.total_conversations ?? 0).toLocaleString(),
+      value: statsLoading
+        ? '...'
+        : (dashboardStats?.total_conversations ?? 0).toLocaleString(),
       change: 'Live',
       note: 'All conversations',
       icon: 'chat',
@@ -1105,7 +1273,9 @@ function App() {
     },
     {
       label: 'Total messages',
-      value: statsLoading ? '...' : (dashboardStats?.total_messages ?? 0).toLocaleString(),
+      value: statsLoading
+        ? '...'
+        : (dashboardStats?.total_messages ?? 0).toLocaleString(),
       change: 'Live',
       note: 'Across all conversations',
       icon: 'inbox',
@@ -1113,7 +1283,9 @@ function App() {
     },
     {
       label: 'Conversations today',
-      value: statsLoading ? '...' : (dashboardStats?.conversations_today ?? 0).toLocaleString(),
+      value: statsLoading
+        ? '...'
+        : (dashboardStats?.conversations_today ?? 0).toLocaleString(),
       change: 'Today',
       note: 'Created today',
       icon: 'check',
@@ -1121,7 +1293,9 @@ function App() {
     },
     {
       label: 'Active conversations',
-      value: statsLoading ? '...' : (dashboardStats?.active_conversations ?? 0).toLocaleString(),
+      value: statsLoading
+        ? '...'
+        : (dashboardStats?.active_conversations ?? 0).toLocaleString(),
       change: 'Last 24h',
       note: 'Recently updated',
       icon: 'clock',
@@ -1146,6 +1320,10 @@ function App() {
             setAssistantConversationId(null)
           }
 
+          if (page !== 'conversations') {
+            closeConversation()
+          }
+
           setActivePage(page)
         }}
       />
@@ -1155,12 +1333,17 @@ function App() {
           <div className="breadcrumb">
             <span>Workspace</span>
             <span className="breadcrumb-divider">/</span>
+
             <strong>
-              {activePage === 'ai-assistant'
-                ? 'AI Assistant'
-                : selectedConversation
-                  ? getConversationTitle(selectedConversation)
-                  : 'Dashboard'}
+              {activePage === 'inbox'
+                ? 'Gmail Inbox'
+                : activePage === 'ai-assistant'
+                  ? 'AI Assistant'
+                  : selectedConversation
+                    ? getConversationTitle(selectedConversation)
+                    : activePage === 'conversations'
+                      ? 'Conversations'
+                      : 'Dashboard'}
             </strong>
           </div>
 
@@ -1170,14 +1353,27 @@ function App() {
         </header>
 
         <div className="dashboard-content" id="dashboard">
-          {activePage === 'ai-assistant' ? (
+
+          {/* GMAIL INBOX PAGE */}
+
+          {activePage === 'inbox' ? (
+            <GmailInbox />
+
+          ) : activePage === 'ai-assistant' ? (
+
+            /* AI ASSISTANT PAGE */
+
             <ChatAssistant
               key={assistantConversationId || 'new-conversation'}
               initialConversationId={assistantConversationId}
               onClearConversation={clearAssistantConversation}
               onConversationUpdated={loadConversations}
             />
+
           ) : selectedConversation || conversationLoading || conversationError ? (
+
+            /* CONVERSATION DETAILS */
+
             <ConversationDetails
               conversation={selectedConversation}
               loading={conversationLoading}
@@ -1192,13 +1388,23 @@ function App() {
                 }
               }}
             />
+
           ) : (
+
+            /* DASHBOARD AND CONVERSATIONS */
+
             <>
               <section className="welcome-section">
                 <div>
                   <div className="welcome-date">{currentDate}</div>
-                  <h1>Good evening, Admin <span>✦</span></h1>
-                  <p>Here's what's happening with your support team today.</p>
+
+                  <h1>
+                    Good evening, Admin <span>✦</span>
+                  </h1>
+
+                  <p>
+                    Here's what's happening with your support team today.
+                  </p>
                 </div>
 
                 <button
@@ -1225,6 +1431,7 @@ function App() {
                   }}
                 >
                   {deletionError}
+
                   <button
                     onClick={() => setDeletionError('')}
                     style={{
@@ -1253,6 +1460,7 @@ function App() {
                   }}
                 >
                   Statistics: {statsError}
+
                   <button
                     onClick={loadDashboardStats}
                     style={{
@@ -1286,6 +1494,7 @@ function App() {
                       <h3>AI performance</h3>
                       <p>Performance analytics</p>
                     </div>
+
                     <div className="ai-status">
                       <span /> Active
                     </div>
@@ -1306,6 +1515,7 @@ function App() {
                       <span>AI resolved</span>
                       <strong>—</strong>
                     </div>
+
                     <div>
                       <span className="metric-dot blue-dot" />
                       <span>Human assisted</span>
