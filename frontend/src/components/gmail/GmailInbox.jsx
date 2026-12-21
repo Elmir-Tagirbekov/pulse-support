@@ -7,6 +7,9 @@ import {
   getGmailEmails,
   getGmailStatus,
   analyzeGmailEmail,
+  getEmailAutomationRules,
+  saveEmailAutomationRule,
+  deleteEmailAutomationRule,
 } from '../../api'
 
 import './GmailInbox.css'
@@ -41,8 +44,34 @@ function getSenderName(sender = '') {
 }
 
 
+function getSenderEmail(sender = '') {
+  const match = sender.match(/<([^>]+)>/)
+
+  if (match) {
+    return match[1].trim().toLowerCase()
+  }
+
+  const emailMatch = sender.match(
+    /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i
+  )
+
+  return emailMatch ? emailMatch[0].toLowerCase() : ''
+}
+
+
 function getPriorityClass(priority = '') {
   return priority.toLowerCase()
+}
+
+
+function getModeLabel(mode) {
+  const labels = {
+    manual: 'Manual',
+    approval: 'Approval',
+    automatic: 'Automatic',
+  }
+
+  return labels[mode] || 'Manual'
 }
 
 
@@ -80,6 +109,15 @@ function GmailInbox() {
   const [analysis, setAnalysis] = useState(null)
   const [analyzing, setAnalyzing] = useState(false)
   const [copySuccess, setCopySuccess] = useState(false)
+
+  // Email Automation state
+  const [automationRules, setAutomationRules] = useState([])
+  const [loadingRules, setLoadingRules] = useState(false)
+  const [savingRule, setSavingRule] = useState(false)
+  const [deletingRule, setDeletingRule] = useState(null)
+
+  const [newRuleEmail, setNewRuleEmail] = useState('')
+  const [newRuleMode, setNewRuleMode] = useState('manual')
 
 
   const loadStatus = useCallback(async () => {
@@ -125,6 +163,21 @@ function GmailInbox() {
   }, [])
 
 
+  const loadAutomationRules = useCallback(async () => {
+    setLoadingRules(true)
+
+    try {
+      const data = await getEmailAutomationRules()
+
+      setAutomationRules(data.rules || [])
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoadingRules(false)
+    }
+  }, [])
+
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const gmailResult = params.get('gmail')
@@ -163,6 +216,17 @@ function GmailInbox() {
     pageTokens,
     loadEmails,
   ])
+
+
+  useEffect(() => {
+    if (!status.connected) return
+
+    const timeout = window.setTimeout(() => {
+      loadAutomationRules()
+    }, 0)
+
+    return () => window.clearTimeout(timeout)
+  }, [status.connected, loadAutomationRules])
 
 
   async function handleConnect() {
@@ -204,6 +268,7 @@ function GmailInbox() {
       setPageTokens([null])
       setCurrentPage(0)
       setNextPageToken(null)
+      setAutomationRules([])
     } catch (err) {
       setError(err.message)
     } finally {
@@ -275,6 +340,82 @@ function GmailInbox() {
     } catch {
       setError('Unable to copy the reply. Please copy it manually.')
     }
+  }
+
+
+  async function handleSaveRule(event) {
+    event.preventDefault()
+
+    const emailAddress = newRuleEmail.trim().toLowerCase()
+
+    if (!emailAddress) {
+      setError('Please enter an email address.')
+      return
+    }
+
+    setSavingRule(true)
+    setError('')
+
+    try {
+      await saveEmailAutomationRule(
+        emailAddress,
+        newRuleMode
+      )
+
+      setNewRuleEmail('')
+      setNewRuleMode('manual')
+
+      await loadAutomationRules()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSavingRule(false)
+    }
+  }
+
+
+  async function handleChangeRuleMode(emailAddress, mode) {
+    setSavingRule(true)
+    setError('')
+
+    try {
+      await saveEmailAutomationRule(emailAddress, mode)
+      await loadAutomationRules()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSavingRule(false)
+    }
+  }
+
+
+  async function handleDeleteRule(emailAddress) {
+    const confirmed = window.confirm(
+      `Delete the automation rule for ${emailAddress}?`
+    )
+
+    if (!confirmed) return
+
+    setDeletingRule(emailAddress)
+    setError('')
+
+    try {
+      await deleteEmailAutomationRule(emailAddress)
+      await loadAutomationRules()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setDeletingRule(null)
+    }
+  }
+
+
+  function getEmailAutomationMode(emailAddress) {
+    const rule = automationRules.find(
+      (item) => item.email_address.toLowerCase() === emailAddress.toLowerCase()
+    )
+
+    return rule?.mode || 'manual'
   }
 
 
@@ -393,6 +534,173 @@ function GmailInbox() {
       ) : (
 
         <div className="gmail-workspace">
+
+          {/* EMAIL AUTOMATION RULES */}
+
+          <section className="gmail-automation">
+
+            <div className="gmail-automation-header">
+              <div>
+                <div className="gmail-eyebrow">
+                  PULSE AUTOMATION
+                </div>
+
+                <h2>Email Automation Rules</h2>
+
+                <p>
+                  Choose how Pulse Support should handle emails from specific senders.
+                </p>
+              </div>
+
+              <button
+                className="gmail-automation-refresh"
+                onClick={loadAutomationRules}
+                disabled={loadingRules}
+              >
+                ↻ Refresh
+              </button>
+            </div>
+
+
+            <div className="gmail-automation-notice">
+              <strong>Default behavior: Manual</strong>
+
+              <span>
+                Senders without an explicitly configured rule are always handled manually.
+              </span>
+            </div>
+
+
+            <form
+              className="gmail-automation-form"
+              onSubmit={handleSaveRule}
+            >
+
+              <div className="gmail-automation-field">
+                <label htmlFor="automation-email">
+                  Sender email address
+                </label>
+
+                <input
+                  id="automation-email"
+                  type="email"
+                  placeholder="customer@example.com"
+                  value={newRuleEmail}
+                  onChange={(event) => setNewRuleEmail(event.target.value)}
+                  required
+                />
+              </div>
+
+
+              <div className="gmail-automation-field">
+                <label htmlFor="automation-mode">
+                  Automation mode
+                </label>
+
+                <select
+                  id="automation-mode"
+                  value={newRuleMode}
+                  onChange={(event) => setNewRuleMode(event.target.value)}
+                >
+                  <option value="manual">Manual</option>
+                  <option value="approval">Approval</option>
+                  <option value="automatic">Automatic</option>
+                </select>
+              </div>
+
+
+              <button
+                type="submit"
+                className="gmail-automation-add"
+                disabled={savingRule}
+              >
+                {savingRule ? 'Saving...' : '+ Add rule'}
+              </button>
+
+            </form>
+
+
+            <div className="gmail-automation-list-header">
+              <h3>Configured senders</h3>
+
+              <span>
+                {automationRules.length} rules
+              </span>
+            </div>
+
+
+            {loadingRules ? (
+
+              <div className="gmail-automation-empty">
+                Loading automation rules...
+              </div>
+
+            ) : automationRules.length === 0 ? (
+
+              <div className="gmail-automation-empty">
+                <strong>No automation rules yet</strong>
+
+                <span>
+                  All incoming emails will use Manual mode until you configure a sender.
+                </span>
+              </div>
+
+            ) : (
+
+              <div className="gmail-automation-list">
+
+                {automationRules.map((rule) => (
+
+                  <div
+                    className="gmail-automation-item"
+                    key={rule.id}
+                  >
+
+                    <div className="gmail-automation-sender">
+                      <strong>{rule.email_address}</strong>
+
+                      <span>
+                        Updated {formatDate(rule.updated_at)}
+                      </span>
+                    </div>
+
+
+                    <select
+                      className={`gmail-automation-mode ${rule.mode}`}
+                      value={rule.mode}
+                      onChange={(event) => handleChangeRuleMode(
+                        rule.email_address,
+                        event.target.value
+                      )}
+                      disabled={savingRule || deletingRule === rule.email_address}
+                      aria-label={`Automation mode for ${rule.email_address}`}
+                    >
+                      <option value="manual">Manual</option>
+                      <option value="approval">Approval</option>
+                      <option value="automatic">Automatic</option>
+                    </select>
+
+
+                    <button
+                      className="gmail-automation-delete"
+                      onClick={() => handleDeleteRule(rule.email_address)}
+                      disabled={deletingRule === rule.email_address}
+                    >
+                      {deletingRule === rule.email_address
+                        ? 'Deleting...'
+                        : 'Delete'}
+                    </button>
+
+                  </div>
+
+                ))}
+
+              </div>
+
+            )}
+
+          </section>
+
 
           <div className="gmail-toolbar">
 
@@ -583,6 +891,22 @@ function GmailInbox() {
                       <span>{formatDate(selectedEmail.date)}</span>
                     </div>
                   </div>
+
+
+                  <div className="gmail-automation-email-status">
+                    <span>Automation mode for this sender</span>
+
+                    <strong className={getEmailAutomationMode(
+                      getSenderEmail(selectedEmail.from)
+                    )}>
+                      {getModeLabel(
+                        getEmailAutomationMode(
+                          getSenderEmail(selectedEmail.from)
+                        )
+                      )}
+                    </strong>
+                  </div>
+
 
                   <div className="gmail-email-body">
                     {selectedEmail.body || 'This email has no readable text content.'}

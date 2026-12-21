@@ -424,6 +424,45 @@ export async function disconnectGmail() {
 
 
 // ==============================
+// EMAIL AUTOMATION API
+// ==============================
+
+
+// Get all email automation rules
+export async function getEmailAutomationRules() {
+  return apiRequest('/email-automation/rules', {
+    method: 'GET',
+  })
+}
+
+
+// Create or update an email automation rule
+export async function saveEmailAutomationRule(
+  emailAddress,
+  mode
+) {
+  return apiRequest('/email-automation/rules', {
+    method: 'PUT',
+    body: JSON.stringify({
+      email_address: emailAddress,
+      mode,
+    }),
+  })
+}
+
+
+// Delete an email automation rule
+export async function deleteEmailAutomationRule(emailAddress) {
+  return apiRequest(
+    `/email-automation/rules/${encodeURIComponent(emailAddress)}`,
+    {
+      method: 'DELETE',
+    }
+  )
+}
+
+
+// ==============================
 // Authentication utilities
 // ==============================
 
