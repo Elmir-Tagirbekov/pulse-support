@@ -36,7 +36,8 @@ router = APIRouter(
 
 
 GMAIL_SCOPES = [
-    "https://www.googleapis.com/auth/gmail.readonly"
+    "https://www.googleapis.com/auth/gmail.readonly",
+    "https://www.googleapis.com/auth/gmail.send"
 ]
 
 FRONTEND_URL = "http://localhost:5173"
@@ -1035,4 +1036,52 @@ def disconnect_gmail(
             "Gmail disconnected. "
             "Local credentials have been deleted."
         )
+    }
+
+@router.get(
+    "/permissions",
+    summary="Check Gmail OAuth permissions"
+)
+def gmail_permissions(
+    current_user=Depends(get_current_user),
+):
+    """Check whether Gmail read and send permissions were granted."""
+
+    credentials = get_valid_credentials(current_user["id"])
+
+    if credentials is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Gmail account is not connected."
+        )
+
+    try:
+        response = requests.get(
+            "https://oauth2.googleapis.com/tokeninfo",
+            params={"access_token": credentials.token},
+            timeout=10,
+        )
+        response.raise_for_status()
+
+        granted_scopes = set(
+            response.json().get("scope", "").split()
+        )
+
+    except requests.RequestException:
+        logger.exception("Failed to verify Gmail OAuth permissions.")
+        raise HTTPException(
+            status_code=502,
+            detail="Could not verify Gmail permissions with Google."
+        )
+
+    return {
+        "connected": True,
+        "can_read_email": (
+            "https://www.googleapis.com/auth/gmail.readonly"
+            in granted_scopes
+        ),
+        "can_send_email": (
+            "https://www.googleapis.com/auth/gmail.send"
+            in granted_scopes
+        ),
     }
