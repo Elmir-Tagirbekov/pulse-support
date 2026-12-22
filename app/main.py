@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
+from app.api.approval_queue import router as approval_queue_router
 from app.api.email_automation import router as email_automation_router
 from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
@@ -66,6 +67,18 @@ tags_metadata = [
         )
     },
     {
+        "name": "Email Automation",
+        "description": (
+            "Configure email automation rules and approval modes."
+        )
+    },
+    {
+        "name": "Approval Queue",
+        "description": (
+            "Review, edit, approve, and reject AI-generated email drafts."
+        )
+    },
+    {
         "name": "System",
         "description": (
             "System endpoints for checking API availability "
@@ -91,6 +104,11 @@ An AI-powered customer support backend built with FastAPI.
 - Conversation management and pagination.
 - Gmail integration through Google OAuth 2.0.
 - Encrypted Gmail credential storage.
+- AI-powered email analysis.
+- Manual Gmail email sending.
+- Email automation rules.
+- Approval Queue for AI-generated email drafts.
+- Audit history for approval decisions.
 - Request tracking with unique Request IDs.
 - Application logging and error handling.
 - Database health monitoring.
@@ -104,6 +122,8 @@ An AI-powered customer support backend built with FastAPI.
 - **Chat:** Send messages and retrieve chat history.
 - **Conversations:** Manage stored conversations.
 - **Gmail Integration:** Connect and manage Gmail accounts.
+- **Email Automation:** Configure email automation rules.
+- **Approval Queue:** Review and manage AI-generated drafts.
 - **System:** Check API and database health.
 
 All responses use JSON unless the endpoint returns an empty response.
@@ -143,11 +163,13 @@ app.add_middleware(
     max_age=600
 )
 
+
 app.include_router(email_automation_router)
 app.include_router(auth_router)
 app.include_router(chat_router)
 app.include_router(conversations_router)
 app.include_router(gmail_router)
+app.include_router(approval_queue_router)
 
 
 @app.get(
