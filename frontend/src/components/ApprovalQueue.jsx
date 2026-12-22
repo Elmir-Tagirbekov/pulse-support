@@ -1,0 +1,479 @@
+import { useCallback, useEffect, useState } from 'react'
+
+import {
+  getApprovalQueue,
+  getApprovalQueueHistory,
+  updateApprovalQueueDraft,
+  approveApprovalQueueItem,
+  rejectApprovalQueueItem,
+} from '../approvalQueueApi'
+
+import './ApprovalQueue.css'
+
+const STATUS_OPTIONS = [
+  'pending',
+  'approved',
+  'rejected',
+  'sending',
+  'sent',
+  'failed',
+]
+
+function formatDate(value) {
+  if (!value) return 'Unknown date'
+
+  const date = new Date(value)
+
+  if (Number.isNaN(date.getTime())) return value
+
+  return date.toLocaleString()
+}
+
+function ApprovalQueue() {
+  const [items, setItems] = useState([])
+  const [selectedItem, setSelectedItem] = useState(null)
+  const [history, setHistory] = useState([])
+
+  const [statusFilter, setStatusFilter] = useState('pending')
+  const [draftBody, setDraftBody] = useState('')
+
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  const loadItems = useCallback(async () => {
+    setLoading(true)
+    setError('')
+
+    try {
+      const result = await getApprovalQueue(statusFilter || null, 50, 0)
+      const newItems = result.items || []
+
+      setItems(newItems)
+
+      setSelectedItem((current) => {
+        if (!current) return null
+
+        return newItems.find((item) => item.id === current.id) || null
+      })
+    } catch (err) {
+      setError(err.message || 'Failed to load approval queue.')
+    } finally {
+      setLoading(false)
+    }
+  }, [statusFilter])
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function fetchItems() {
+      setLoading(true)
+      setError('')
+
+      try {
+        const result = await getApprovalQueue(statusFilter || null, 50, 0)
+
+        if (cancelled) return
+
+        const newItems = result.items || []
+        setItems(newItems)
+
+        setSelectedItem((current) => {
+          if (!current) return null
+
+          return newItems.find((item) => item.id === current.id) || null
+        })
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || 'Failed to load approval queue.')
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
+
+    fetchItems()
+
+    return () => {
+      cancelled = true
+    }
+  }, [statusFilter])
+
+  useEffect(() => {
+    if (!selectedItem) return undefined
+
+    let cancelled = false
+
+    async function fetchHistory() {
+      try {
+        const result = await getApprovalQueueHistory(selectedItem.id)
+
+        if (!cancelled) {
+          setHistory(result.history || [])
+        }
+      } catch {
+        if (!cancelled) {
+          setHistory([])
+        }
+      }
+    }
+
+    fetchHistory()
+
+    return () => {
+      cancelled = true
+    }
+  }, [selectedItem])
+
+  function selectItem(item) {
+    setSelectedItem(item)
+    setDraftBody(item.draft_body || '')
+    setHistory([])
+    setSuccess('')
+    setError('')
+  }
+
+  async function handleSaveDraft() {
+    if (!selectedItem) return
+
+    setSaving(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      const updated = await updateApprovalQueueDraft(
+        selectedItem.id,
+        draftBody
+      )
+
+      setSelectedItem(updated)
+      setSuccess('Draft saved successfully.')
+
+      await loadItems()
+    } catch (err) {
+      setError(err.message || 'Failed to save draft.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleApprove() {
+    if (!selectedItem) return
+
+    const confirmed = window.confirm(
+      'Approve this reply? This will not send the email.'
+    )
+
+    if (!confirmed) return
+
+    setSaving(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      await approveApprovalQueueItem(selectedItem.id)
+
+      setSuccess('Reply approved. It has not been sent.')
+      setSelectedItem(null)
+      setDraftBody('')
+      setHistory([])
+
+      await loadItems()
+    } catch (err) {
+      setError(err.message || 'Failed to approve reply.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleReject() {
+    if (!selectedItem) return
+
+    const confirmed = window.confirm(
+      'Are you sure you want to reject this reply?'
+    )
+
+    if (!confirmed) return
+
+    setSaving(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      await rejectApprovalQueueItem(selectedItem.id)
+
+      setSuccess('Reply rejected.')
+      setSelectedItem(null)
+      setDraftBody('')
+      setHistory([])
+
+      await loadItems()
+    } catch (err) {
+      setError(err.message || 'Failed to reject reply.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="approval-page">
+      <div className="approval-header">
+        <div>
+          <span className="approval-eyebrow">
+            EMAIL MANAGEMENT
+          </span>
+
+          <h1>Approval Queue</h1>
+
+          <p>
+            Review AI-generated replies before taking action.
+          </p>
+        </div>
+
+        <button
+          className="approval-refresh"
+          onClick={loadItems}
+          disabled={loading}
+        >
+          {loading ? 'Loading...' : 'Refresh'}
+        </button>
+      </div>
+
+      {error && (
+        <div className="approval-alert approval-alert-error">
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="approval-alert approval-alert-success">
+          {success}
+        </div>
+      )}
+
+      <div className="approval-layout">
+        <section className="approval-list-panel">
+          <div className="approval-list-header">
+            <h2>Queue items</h2>
+
+            <select
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value)
+                setSelectedItem(null)
+                setDraftBody('')
+                setHistory([])
+                setSuccess('')
+                setError('')
+              }}
+            >
+              <option value="">All statuses</option>
+
+              {STATUS_OPTIONS.map((status) => (
+                <option key={status} value={status}>
+                  {status.charAt(0).toUpperCase() + status.slice(1)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {loading ? (
+            <div className="approval-empty">
+              Loading queue...
+            </div>
+          ) : items.length === 0 ? (
+            <div className="approval-empty">
+              <div className="approval-empty-icon">✓</div>
+
+              <h3>No queue items</h3>
+
+              <p>
+                There are no emails with this status.
+              </p>
+            </div>
+          ) : (
+            <div className="approval-items">
+              {items.map((item) => (
+                <button
+                  key={item.id}
+                  className={`approval-item ${
+                    selectedItem?.id === item.id
+                      ? 'approval-item-active'
+                      : ''
+                  }`}
+                  onClick={() => selectItem(item)}
+                >
+                  <div className="approval-item-top">
+                    <span className="approval-item-subject">
+                      {item.subject || 'No subject'}
+                    </span>
+
+                    <span
+                      className={`approval-status status-${item.status}`}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+
+                  <span className="approval-item-recipient">
+                    {item.recipient || 'Unknown recipient'}
+                  </span>
+
+                  <span className="approval-item-date">
+                    {formatDate(item.created_at)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="approval-detail-panel">
+          {!selectedItem ? (
+            <div className="approval-detail-empty">
+              <div className="approval-detail-icon">✉</div>
+
+              <h2>Select an email</h2>
+
+              <p>
+                Choose an item from the queue to review its AI-generated reply.
+              </p>
+            </div>
+          ) : (
+            <div className="approval-detail">
+              <div className="approval-detail-header">
+                <div>
+                  <span className="approval-eyebrow">
+                    EMAIL REVIEW
+                  </span>
+
+                  <h2>
+                    {selectedItem.subject || 'No subject'}
+                  </h2>
+                </div>
+
+                <span
+                  className={`approval-status status-${selectedItem.status}`}
+                >
+                  {selectedItem.status}
+                </span>
+              </div>
+
+              <div className="approval-email-info">
+                <div>
+                  <span>Recipient</span>
+                  <strong>
+                    {selectedItem.recipient || 'Unknown'}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Created</span>
+                  <strong>
+                    {formatDate(selectedItem.created_at)}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Gmail message ID</span>
+                  <strong>
+                    {selectedItem.gmail_message_id}
+                  </strong>
+                </div>
+              </div>
+
+              <div className="approval-draft-section">
+                <div className="approval-section-heading">
+                  <h3>Suggested reply</h3>
+
+                  <span>
+                    {selectedItem.status === 'pending'
+                      ? 'Editable'
+                      : 'Read only'}
+                  </span>
+                </div>
+
+                <textarea
+                  value={draftBody}
+                  onChange={(event) => setDraftBody(event.target.value)}
+                  readOnly={selectedItem.status !== 'pending'}
+                  placeholder="No reply content available."
+                />
+              </div>
+
+              {selectedItem.status === 'pending' && (
+                <div className="approval-actions">
+                  <button
+                    className="approval-save-button"
+                    onClick={handleSaveDraft}
+                    disabled={saving}
+                  >
+                    Save changes
+                  </button>
+
+                  <button
+                    className="approval-reject-button"
+                    onClick={handleReject}
+                    disabled={saving}
+                  >
+                    Reject
+                  </button>
+
+                  <button
+                    className="approval-approve-button"
+                    onClick={handleApprove}
+                    disabled={saving}
+                  >
+                    Approve
+                  </button>
+                </div>
+              )}
+
+              <div className="approval-history-section">
+                <h3>Activity history</h3>
+
+                {history.length === 0 ? (
+                  <p className="approval-history-empty">
+                    No history available.
+                  </p>
+                ) : (
+                  <div className="approval-history-list">
+                    {history.map((entry) => (
+                      <div
+                        className="approval-history-entry"
+                        key={entry.id}
+                      >
+                        <div className="approval-history-dot" />
+
+                        <div>
+                          <strong>{entry.action}</strong>
+
+                          <span>
+                            {formatDate(entry.created_at)}
+                          </span>
+
+                          {entry.details && (
+                            <p>
+                              {typeof entry.details === 'string'
+                                ? entry.details
+                                : JSON.stringify(entry.details)}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}
+
+export default ApprovalQueue
