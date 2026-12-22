@@ -6,8 +6,6 @@ from email.utils import parseaddr
 
 from googleapiclient.errors import HttpError
 
-from app.api.gmail import get_gmail_client
-
 
 logger = logging.getLogger(__name__)
 
@@ -166,6 +164,8 @@ class GmailSendService:
         ).decode("utf-8")
 
         try:
+
+            from app.api.gmail import get_gmail_client
 
             gmail_client = get_gmail_client(user_id)
 

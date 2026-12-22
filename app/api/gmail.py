@@ -26,6 +26,16 @@ from app.core.config import settings
 from app.core.limiter import limiter
 from app.services.gmail_service import gmail_service
 
+from app.schemas.gmail import (
+    GmailSendRequest,
+    GmailSendResponse
+)
+
+from app.services.gmail_send_service import (
+    gmail_send_service,
+    GmailSendError
+)
+
 
 logger = logging.getLogger(__name__)
 
@@ -1085,3 +1095,46 @@ def gmail_permissions(
             in granted_scopes
         ),
     }
+
+    # --------------------------------------------------
+# SEND GMAIL EMAIL
+# --------------------------------------------------
+
+@router.post(
+    "/send",
+    response_model=GmailSendResponse,
+    summary="Send an email through Gmail"
+)
+@limiter.limit("10/minute")
+def send_gmail_email(
+    request: Request,
+    email_data: GmailSendRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    try:
+        result = gmail_send_service.send_email(
+            user_id=current_user["id"],
+            recipient=str(email_data.recipient),
+            subject=email_data.subject,
+            body=email_data.body,
+            html_body=email_data.html_body
+        )
+
+        logger.info(
+            "event=gmail_send_endpoint_success user_id=%s",
+            current_user["id"]
+        )
+
+        return result
+
+    except GmailSendError as error:
+        logger.warning(
+            "event=gmail_send_endpoint_failed user_id=%s status=%s",
+            current_user["id"],
+            error.status_code
+        )
+
+        raise HTTPException(
+            status_code=error.status_code,
+            detail=str(error)
+        )
