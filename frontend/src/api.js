@@ -415,6 +415,25 @@ export async function analyzeGmailEmail(messageId) {
 }
 
 
+// Send an email through Gmail
+export async function sendGmailEmail(
+  recipient,
+  subject,
+  body,
+  htmlBody = null
+) {
+  return apiRequest('/gmail/send', {
+    method: 'POST',
+    body: JSON.stringify({
+      recipient,
+      subject,
+      body,
+      html_body: htmlBody,
+    }),
+  })
+}
+
+
 // Disconnect Gmail account
 export async function disconnectGmail() {
   return apiRequest('/gmail/disconnect', {

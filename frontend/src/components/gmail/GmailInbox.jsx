@@ -7,6 +7,7 @@ import {
   getGmailEmails,
   getGmailStatus,
   analyzeGmailEmail,
+  sendGmailEmail,
   getEmailAutomationRules,
   saveEmailAutomationRule,
   deleteEmailAutomationRule,
@@ -119,6 +120,23 @@ function GmailInbox() {
   const [newRuleEmail, setNewRuleEmail] = useState('')
   const [newRuleMode, setNewRuleMode] = useState('manual')
 
+  // Manual Reply Composer state
+  const [replyComposerOpen, setReplyComposerOpen] = useState(false)
+  const [replyRecipient, setReplyRecipient] = useState('')
+  const [replySubject, setReplySubject] = useState('')
+  const [replyBody, setReplyBody] = useState('')
+  const [sendingEmail, setSendingEmail] = useState(false)
+  const [sendSuccess, setSendSuccess] = useState('')
+
+
+  function resetReplyComposer() {
+    setReplyComposerOpen(false)
+    setReplyRecipient('')
+    setReplySubject('')
+    setReplyBody('')
+    setSendSuccess('')
+  }
+
 
   const loadStatus = useCallback(async () => {
     setLoadingStatus(true)
@@ -143,6 +161,7 @@ function GmailInbox() {
     setError('')
     setSelectedEmail(null)
     setAnalysis(null)
+    resetReplyComposer()
 
     try {
       const data = await getGmailEmails(
@@ -269,6 +288,7 @@ function GmailInbox() {
       setCurrentPage(0)
       setNextPageToken(null)
       setAutomationRules([])
+      resetReplyComposer()
     } catch (err) {
       setError(err.message)
     } finally {
@@ -290,6 +310,7 @@ function GmailInbox() {
     setSelectedEmail(null)
     setAnalysis(null)
     setCopySuccess(false)
+    resetReplyComposer()
     setLoadingDetails(true)
     setError('')
 
@@ -339,6 +360,78 @@ function GmailInbox() {
       }, 2500)
     } catch {
       setError('Unable to copy the reply. Please copy it manually.')
+    }
+  }
+
+
+  function handleOpenReplyComposer() {
+    if (!selectedEmail) return
+
+    const senderEmail = getSenderEmail(selectedEmail.from)
+    const originalSubject = selectedEmail.subject || ''
+
+    const replySubject = /^re:/i.test(originalSubject)
+      ? originalSubject
+      : `Re: ${originalSubject}`
+
+    setReplyRecipient(senderEmail)
+    setReplySubject(replySubject)
+    setReplyBody('')
+    setSendSuccess('')
+    setError('')
+    setReplyComposerOpen(true)
+  }
+
+
+  function handleUseAiReply() {
+    const suggestedReply = analysis?.suggested_reply
+
+    if (!suggestedReply) return
+
+    if (!replyComposerOpen) {
+      handleOpenReplyComposer()
+    }
+
+    setReplyBody(suggestedReply)
+    setSendSuccess('')
+  }
+
+
+  async function handleSendEmail(event) {
+    event.preventDefault()
+
+    const recipient = replyRecipient.trim()
+    const subject = replySubject.trim()
+    const body = replyBody.trim()
+
+    if (!recipient || !subject || !body) {
+      setError('Please complete the recipient, subject, and message fields.')
+      return
+    }
+
+    const confirmed = window.confirm(
+      `Send this email to ${recipient}?`
+    )
+
+    if (!confirmed) return
+
+    setSendingEmail(true)
+    setError('')
+    setSendSuccess('')
+
+    try {
+      await sendGmailEmail(
+        recipient,
+        subject,
+        body
+      )
+
+      setSendSuccess('Email sent successfully.')
+      setReplyBody('')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSendingEmail(false)
     }
   }
 
@@ -527,7 +620,7 @@ function GmailInbox() {
           </button>
 
           <div className="gmail-security-note">
-            Gmail access is restricted to read-only permissions.
+            Pulse Support can read your inbox and send emails when you explicitly confirm.
           </div>
         </div>
 
@@ -866,6 +959,7 @@ function GmailInbox() {
                     onClick={() => {
                       setSelectedEmail(null)
                       setAnalysis(null)
+                      resetReplyComposer()
                     }}
                   >
                     ← Back to inbox
@@ -911,6 +1005,158 @@ function GmailInbox() {
                   <div className="gmail-email-body">
                     {selectedEmail.body || 'This email has no readable text content.'}
                   </div>
+
+
+                  {/* MANUAL REPLY BUTTON */}
+
+                  <div className="gmail-reply-actions">
+                    <button
+                      className="gmail-reply-button"
+                      onClick={handleOpenReplyComposer}
+                    >
+                      ↩ Reply
+                    </button>
+                  </div>
+
+
+                  {/* MANUAL REPLY COMPOSER */}
+
+                  {replyComposerOpen && (
+
+                    <section className="gmail-reply-composer">
+
+                      <div className="gmail-reply-composer-header">
+                        <div>
+                          <div className="gmail-eyebrow">
+                            MANUAL EMAIL
+                          </div>
+
+                          <h3>Compose Reply</h3>
+                        </div>
+
+                        <button
+                          type="button"
+                          className="gmail-reply-close"
+                          onClick={resetReplyComposer}
+                          disabled={sendingEmail}
+                          aria-label="Close reply composer"
+                        >
+                          ×
+                        </button>
+                      </div>
+
+
+                      <form onSubmit={handleSendEmail}>
+
+                        <div className="gmail-reply-field">
+                          <label htmlFor="reply-recipient">
+                            To
+                          </label>
+
+                          <input
+                            id="reply-recipient"
+                            type="email"
+                            value={replyRecipient}
+                            onChange={(event) => setReplyRecipient(event.target.value)}
+                            placeholder="customer@example.com"
+                            required
+                          />
+                        </div>
+
+
+                        <div className="gmail-reply-field">
+                          <label htmlFor="reply-subject">
+                            Subject
+                          </label>
+
+                          <input
+                            id="reply-subject"
+                            type="text"
+                            value={replySubject}
+                            onChange={(event) => setReplySubject(event.target.value)}
+                            placeholder="Email subject"
+                            maxLength={998}
+                            required
+                          />
+                        </div>
+
+
+                        <div className="gmail-reply-field">
+                          <label htmlFor="reply-body">
+                            Message
+                          </label>
+
+                          <textarea
+                            id="reply-body"
+                            value={replyBody}
+                            onChange={(event) => {
+                              setReplyBody(event.target.value)
+                              setSendSuccess('')
+                            }}
+                            placeholder="Write your reply..."
+                            rows={9}
+                            maxLength={100000}
+                            required
+                          />
+                        </div>
+
+
+                        {analysis?.suggested_reply && (
+                          <button
+                            type="button"
+                            className="gmail-use-ai-reply"
+                            onClick={handleUseAiReply}
+                            disabled={sendingEmail}
+                          >
+                            ✦ Use AI Reply
+                          </button>
+                        )}
+
+
+                        {sendSuccess && (
+                          <div className="gmail-send-success">
+                            ✓ {sendSuccess}
+                          </div>
+                        )}
+
+
+                        <div className="gmail-reply-footer">
+
+                          <button
+                            type="button"
+                            className="gmail-reply-cancel"
+                            onClick={resetReplyComposer}
+                            disabled={sendingEmail}
+                          >
+                            Cancel
+                          </button>
+
+                          <button
+                            type="submit"
+                            className="gmail-send-button"
+                            disabled={
+                              sendingEmail ||
+                              !replyRecipient.trim() ||
+                              !replySubject.trim() ||
+                              !replyBody.trim()
+                            }
+                          >
+                            {sendingEmail
+                              ? 'Sending...'
+                              : 'Send Email →'}
+                          </button>
+
+                        </div>
+
+                      </form>
+
+                      <div className="gmail-reply-disclaimer">
+                        Your email will only be sent after you confirm the action.
+                      </div>
+
+                    </section>
+
+                  )}
 
 
                   {/* AI EMAIL ANALYZER */}
@@ -1020,14 +1266,25 @@ function GmailInbox() {
                           </div>
 
                           {analysis.suggested_reply && (
-                            <button
-                              className="gmail-copy-button"
-                              onClick={handleCopyReply}
-                            >
-                              {copySuccess
-                                ? '✓ Copied!'
-                                : 'Copy Reply'}
-                            </button>
+                            <div className="gmail-suggested-reply-actions">
+
+                              <button
+                                className="gmail-copy-button"
+                                onClick={handleCopyReply}
+                              >
+                                {copySuccess
+                                  ? '✓ Copied!'
+                                  : 'Copy Reply'}
+                              </button>
+
+                              <button
+                                className="gmail-use-ai-reply"
+                                onClick={handleUseAiReply}
+                              >
+                                Use AI Reply
+                              </button>
+
+                            </div>
                           )}
 
                         </div>
