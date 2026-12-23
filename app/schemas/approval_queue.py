@@ -47,7 +47,7 @@ class ApprovalQueueListResponse(BaseModel):
 
 class ApprovalQueueHistoryItem(BaseModel):
     id: str
-    queue_item_id: int
+    queue_item_id: str
     action: str
     details: dict
     created_at: datetime

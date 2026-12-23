@@ -14,6 +14,10 @@ from app.services.approval_queue_service import (
     ApprovalQueueError,
     approval_queue_service,
 )
+from app.services.gmail_send_service import (
+    GmailSendError,
+    gmail_send_service,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -173,7 +177,7 @@ def update_approval_queue_item(
 @router.post(
     "/{item_id}/approve",
     response_model=ApprovalQueueItem,
-    summary="Approve an email reply draft",
+    summary="Approve and send an email reply",
 )
 def approve_approval_queue_item(
     item_id: str,
@@ -192,18 +196,108 @@ def approve_approval_queue_item(
             detail="Approval queue item not found.",
         )
 
-    item = approval_queue_service.approve_item(
+    # Only pending drafts can be approved.
+    approved_item = approval_queue_service.approve_item(
         item_id=item_id,
         user_id=user_id,
     )
 
-    if item is None:
+    if approved_item is None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Approval queue item cannot be approved in its current state.",
+            detail="This email has already been approved, rejected, or processed.",
         )
 
-    return item
+    # Atomically claim the approved item for sending.
+    sending_item = approval_queue_service.mark_sending(
+        item_id=item_id,
+        user_id=user_id,
+    )
+
+    if sending_item is None:
+        logger.error(
+            "Could not transition approved email to sending. user_id=%s item_id=%s",
+            user_id,
+            item_id,
+        )
+
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="The email could not be prepared for sending.",
+        )
+
+    try:
+        # Gmail credentials are loaded for this authenticated user.
+        send_result = gmail_send_service.send_email(
+            user_id=user_id,
+            recipient=sending_item["recipient"],
+            subject=sending_item["subject"],
+            body=sending_item["draft_body"],
+        )
+
+        sent_item = approval_queue_service.mark_sent(
+            item_id=item_id,
+            user_id=user_id,
+            gmail_sent_message_id=send_result.get("message_id"),
+        )
+
+        if sent_item is None:
+            logger.error(
+                "Email was sent but queue status could not be updated. "
+                "user_id=%s item_id=%s",
+                user_id,
+                item_id,
+            )
+
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=(
+                    "Gmail sent the email, but the approval queue "
+                    "could not update its status."
+                ),
+            )
+
+        return sent_item
+
+    except GmailSendError as exc:
+        approval_queue_service.mark_failed(
+            item_id=item_id,
+            user_id=user_id,
+            error_message=str(exc),
+        )
+
+        logger.warning(
+            "Approval queue email sending failed. user_id=%s item_id=%s status=%s",
+            user_id,
+            item_id,
+            exc.status_code,
+        )
+
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail=str(exc),
+        ) from exc
+
+    except HTTPException:
+        raise
+
+    except Exception as exc:
+        logger.exception(
+            "Unexpected approval queue sending error. user_id=%s item_id=%s",
+            user_id,
+            item_id,
+        )
+
+        approval_queue_service.mark_failed(
+            item_id=item_id,
+            user_id=user_id,
+            error_message="Unexpected error while sending email.",
+        )
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An unexpected error occurred while sending the email.",
+        ) from exc
 
 
 @router.post(
