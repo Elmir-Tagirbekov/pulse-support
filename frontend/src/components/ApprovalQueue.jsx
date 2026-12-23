@@ -164,7 +164,9 @@ function ApprovalQueue() {
     if (!selectedItem) return
 
     const confirmed = window.confirm(
-      'Approve this reply? This will not send the email.'
+      'Approve and SEND this email to ' +
+      selectedItem.recipient +
+      '? This action will send the email through Gmail.'
     )
 
     if (!confirmed) return
@@ -176,14 +178,19 @@ function ApprovalQueue() {
     try {
       await approveApprovalQueueItem(selectedItem.id)
 
-      setSuccess('Reply approved. It has not been sent.')
+      setSuccess('Email sent successfully through Gmail!')
+
       setSelectedItem(null)
       setDraftBody('')
       setHistory([])
 
       await loadItems()
     } catch (err) {
-      setError(err.message || 'Failed to approve reply.')
+      setError(
+        err.message || 'Email sending failed. Check the queue status before retrying.'
+      )
+
+      await loadItems()
     } finally {
       setSaving(false)
     }
@@ -205,7 +212,8 @@ function ApprovalQueue() {
     try {
       await rejectApprovalQueueItem(selectedItem.id)
 
-      setSuccess('Reply rejected.')
+      setSuccess('Reply rejected successfully.')
+
       setSelectedItem(null)
       setDraftBody('')
       setHistory([])
@@ -427,7 +435,7 @@ function ApprovalQueue() {
                     onClick={handleApprove}
                     disabled={saving}
                   >
-                    Approve
+                    {saving ? 'Sending...' : 'Approve & Send'}
                   </button>
                 </div>
               )}
