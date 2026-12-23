@@ -482,6 +482,105 @@ export async function deleteEmailAutomationRule(emailAddress) {
 
 
 // ==============================
+// APPROVAL QUEUE API
+// ==============================
+
+
+// Get approval queue items
+export async function getApprovalQueue(
+  status = null,
+  limit = 20,
+  offset = 0
+) {
+  const params = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  })
+
+  if (status) {
+    params.set('status', status)
+  }
+
+  return apiRequest(`/approval-queue?${params.toString()}`, {
+    method: 'GET',
+  })
+}
+
+
+// Create an approval queue draft
+export async function createApprovalQueueDraft({
+  recipient,
+  subject,
+  body,
+}) {
+  return apiRequest('/approval-queue', {
+    method: 'POST',
+    body: JSON.stringify({
+      recipient,
+      subject,
+      body,
+    }),
+  })
+}
+
+
+// Get one approval queue item
+export async function getApprovalQueueItem(itemId) {
+  return apiRequest(
+    `/approval-queue/${encodeURIComponent(itemId)}`,
+    {
+      method: 'GET',
+    }
+  )
+}
+
+
+// Update an approval queue draft
+export async function updateApprovalQueueDraft(itemId, updates) {
+  return apiRequest(
+    `/approval-queue/${encodeURIComponent(itemId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    }
+  )
+}
+
+
+// Approve an item
+export async function approveApprovalQueueItem(itemId) {
+  return apiRequest(
+    `/approval-queue/${encodeURIComponent(itemId)}/approve`,
+    {
+      method: 'POST',
+    }
+  )
+}
+
+
+// Reject an item
+export async function rejectApprovalQueueItem(itemId) {
+  return apiRequest(
+    `/approval-queue/${encodeURIComponent(itemId)}/reject`,
+    {
+      method: 'POST',
+    }
+  )
+}
+
+
+// Get approval queue item history
+export async function getApprovalQueueHistory(itemId) {
+  return apiRequest(
+    `/approval-queue/${encodeURIComponent(itemId)}/history`,
+    {
+      method: 'GET',
+    }
+  )
+}
+
+
+// ==============================
 // Authentication utilities
 // ==============================
 

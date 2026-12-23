@@ -129,3 +129,23 @@ export async function getApprovalQueueHistory(itemId) {
     }
   )
 }
+
+// Create a draft in the approval queue
+export async function createApprovalQueueDraft({
+  gmailMessageId,
+  gmailThreadId = null,
+  recipient,
+  subject,
+  draftBody,
+}) {
+  return approvalQueueRequest('/approval-queue', {
+    method: 'POST',
+    body: JSON.stringify({
+      gmail_message_id: gmailMessageId,
+      gmail_thread_id: gmailThreadId,
+      recipient,
+      subject,
+      draft_body: draftBody,
+    }),
+  })
+}

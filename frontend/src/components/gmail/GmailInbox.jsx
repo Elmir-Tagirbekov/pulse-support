@@ -13,6 +13,8 @@ import {
   deleteEmailAutomationRule,
 } from '../../api'
 
+import { createApprovalQueueDraft } from '../../approvalQueueApi'
+
 import './GmailInbox.css'
 
 
@@ -111,6 +113,10 @@ function GmailInbox() {
   const [analyzing, setAnalyzing] = useState(false)
   const [copySuccess, setCopySuccess] = useState(false)
 
+  // Approval Queue state
+  const [addingToQueue, setAddingToQueue] = useState(false)
+  const [queueSuccess, setQueueSuccess] = useState('')
+
   // Email Automation state
   const [automationRules, setAutomationRules] = useState([])
   const [loadingRules, setLoadingRules] = useState(false)
@@ -161,6 +167,7 @@ function GmailInbox() {
     setError('')
     setSelectedEmail(null)
     setAnalysis(null)
+    setQueueSuccess('')
     resetReplyComposer()
 
     try {
@@ -284,6 +291,7 @@ function GmailInbox() {
       setEmails([])
       setSelectedEmail(null)
       setAnalysis(null)
+      setQueueSuccess('')
       setPageTokens([null])
       setCurrentPage(0)
       setNextPageToken(null)
@@ -310,6 +318,7 @@ function GmailInbox() {
     setSelectedEmail(null)
     setAnalysis(null)
     setCopySuccess(false)
+    setQueueSuccess('')
     resetReplyComposer()
     setLoadingDetails(true)
     setError('')
@@ -330,6 +339,7 @@ function GmailInbox() {
 
     setAnalyzing(true)
     setAnalysis(null)
+    setQueueSuccess('')
     setError('')
     setCopySuccess(false)
 
@@ -360,6 +370,50 @@ function GmailInbox() {
       }, 2500)
     } catch {
       setError('Unable to copy the reply. Please copy it manually.')
+    }
+  }
+
+
+  // Add Gemini's suggested reply to Approval Queue
+  async function handleAddToApprovalQueue() {
+    if (!selectedEmail?.id || !analysis?.suggested_reply?.trim()) {
+      setError('Please analyze the email first.')
+      return
+    }
+
+    const recipient = getSenderEmail(selectedEmail.from)
+
+    if (!recipient) {
+      setError('Unable to determine the sender email address.')
+      return
+    }
+
+    const originalSubject = selectedEmail.subject || ''
+
+    const subject = /^re:/i.test(originalSubject)
+      ? originalSubject
+      : `Re: ${originalSubject}`
+
+    setAddingToQueue(true)
+    setError('')
+    setQueueSuccess('')
+
+    try {
+      await createApprovalQueueDraft({
+        gmailMessageId: selectedEmail.id,
+        gmailThreadId: selectedEmail.thread_id || null,
+        recipient,
+        subject,
+        draftBody: analysis.suggested_reply,
+      })
+
+      setQueueSuccess(
+        'AI reply added to Approval Queue successfully.'
+      )
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setAddingToQueue(false)
     }
   }
 
@@ -959,6 +1013,7 @@ function GmailInbox() {
                     onClick={() => {
                       setSelectedEmail(null)
                       setAnalysis(null)
+                      setQueueSuccess('')
                       resetReplyComposer()
                     }}
                   >
@@ -1284,10 +1339,31 @@ function GmailInbox() {
                                 Use AI Reply
                               </button>
 
+                              <button
+                                type="button"
+                                className="gmail-reply-button"
+                                onClick={handleAddToApprovalQueue}
+                                disabled={addingToQueue || Boolean(queueSuccess)}
+                              >
+                                {addingToQueue
+                                  ? 'Adding...'
+                                  : queueSuccess
+                                    ? '✓ Added to Queue'
+                                    : '+ Add to Approval Queue'}
+                              </button>
+
                             </div>
                           )}
 
                         </div>
+
+
+                        {queueSuccess && (
+                          <div className="gmail-send-success">
+                            ✓ {queueSuccess}
+                          </div>
+                        )}
+
 
                         <div className="gmail-analysis-disclaimer">
                           Review the suggested reply before sending it to the customer.

@@ -27,7 +27,7 @@ class ApprovalQueueUpdate(BaseModel):
 
 
 class ApprovalQueueItem(BaseModel):
-    id: int
+    id: str
     gmail_message_id: str
     gmail_thread_id: str | None
     recipient: str
@@ -46,7 +46,7 @@ class ApprovalQueueListResponse(BaseModel):
 
 
 class ApprovalQueueHistoryItem(BaseModel):
-    id: int
+    id: str
     queue_item_id: int
     action: str
     details: dict
