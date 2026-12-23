@@ -11,6 +11,7 @@ import {
 
 import ChatAssistant from './ChatAssistant.jsx'
 import GmailInbox from './components/gmail/GmailInbox.jsx'
+import ApprovalQueue from './components/ApprovalQueue.jsx'
 
 const PAGE_SIZE = 20
 
@@ -163,8 +164,6 @@ function Sidebar({ total, activePage, onNavigate }) {
           <span className="nav-count">{total ?? 0}</span>
         </a>
 
-        {/* FIXED: Gmail Inbox navigation */}
-
         <a
           href="#inbox"
           className={`nav-item ${activePage === 'inbox' ? 'active' : ''}`}
@@ -175,6 +174,18 @@ function Sidebar({ total, activePage, onNavigate }) {
         >
           <Icon name="inbox" />
           <span>Inbox</span>
+        </a>
+
+        <a
+          href="#approval-queue"
+          className={`nav-item ${activePage === 'approval-queue' ? 'active' : ''}`}
+          onClick={(event) => {
+            event.preventDefault()
+            onNavigate('approval-queue')
+          }}
+        >
+          <Icon name="check" />
+          <span>Approval Queue</span>
         </a>
 
         <a
@@ -1335,15 +1346,17 @@ function App() {
             <span className="breadcrumb-divider">/</span>
 
             <strong>
-              {activePage === 'inbox'
-                ? 'Gmail Inbox'
-                : activePage === 'ai-assistant'
-                  ? 'AI Assistant'
-                  : selectedConversation
-                    ? getConversationTitle(selectedConversation)
-                    : activePage === 'conversations'
-                      ? 'Conversations'
-                      : 'Dashboard'}
+              {activePage === 'approval-queue'
+                ? 'Approval Queue'
+                : activePage === 'inbox'
+                  ? 'Gmail Inbox'
+                  : activePage === 'ai-assistant'
+                    ? 'AI Assistant'
+                    : selectedConversation
+                      ? getConversationTitle(selectedConversation)
+                      : activePage === 'conversations'
+                        ? 'Conversations'
+                        : 'Dashboard'}
             </strong>
           </div>
 
@@ -1354,14 +1367,13 @@ function App() {
 
         <div className="dashboard-content" id="dashboard">
 
-          {/* GMAIL INBOX PAGE */}
+          {activePage === 'approval-queue' ? (
+            <ApprovalQueue />
 
-          {activePage === 'inbox' ? (
+          ) : activePage === 'inbox' ? (
             <GmailInbox />
 
           ) : activePage === 'ai-assistant' ? (
-
-            /* AI ASSISTANT PAGE */
 
             <ChatAssistant
               key={assistantConversationId || 'new-conversation'}
@@ -1371,8 +1383,6 @@ function App() {
             />
 
           ) : selectedConversation || conversationLoading || conversationError ? (
-
-            /* CONVERSATION DETAILS */
 
             <ConversationDetails
               conversation={selectedConversation}
@@ -1390,8 +1400,6 @@ function App() {
             />
 
           ) : (
-
-            /* DASHBOARD AND CONVERSATIONS */
 
             <>
               <section className="welcome-section">

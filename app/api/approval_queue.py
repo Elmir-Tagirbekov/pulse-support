@@ -10,8 +10,10 @@ from app.schemas.approval_queue import (
     ApprovalQueueListResponse,
     ApprovalQueueUpdate,
 )
-from app.services.approval_queue_service import approval_queue_service
-
+from app.services.approval_queue_service import (
+    ApprovalQueueError,
+    approval_queue_service,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -29,18 +31,18 @@ router = APIRouter(
 )
 def create_approval_draft(
     payload: ApprovalQueueCreate,
-    current_user=Depends(get_current_user),
+    current_user: dict = Depends(get_current_user),
 ):
     try:
         return approval_queue_service.create_draft(
-            user_id=current_user.id,
+            user_id=current_user["id"],
             gmail_message_id=payload.gmail_message_id,
             gmail_thread_id=payload.gmail_thread_id,
-            recipient=payload.recipient,
+            recipient=str(payload.recipient),
             subject=payload.subject,
             draft_body=payload.draft_body,
         )
-    except ValueError as exc:
+    except ApprovalQueueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
@@ -62,7 +64,7 @@ def list_approval_queue(
     queue_status: str | None = Query(default=None, alias="status"),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    current_user=Depends(get_current_user),
+    current_user: dict = Depends(get_current_user),
 ):
     allowed_statuses = {
         "pending",
@@ -79,15 +81,17 @@ def list_approval_queue(
             detail="Invalid approval queue status.",
         )
 
+    user_id = current_user["id"]
+
     items = approval_queue_service.get_items(
-        user_id=current_user.id,
+        user_id=user_id,
         status=queue_status,
         limit=limit,
         offset=offset,
     )
 
     total = approval_queue_service.get_items_count(
-        user_id=current_user.id,
+        user_id=user_id,
         status=queue_status,
     )
 
@@ -105,12 +109,12 @@ def list_approval_queue(
     summary="Get an approval queue item",
 )
 def get_approval_queue_item(
-    item_id: int,
-    current_user=Depends(get_current_user),
+    item_id: str,
+    current_user: dict = Depends(get_current_user),
 ):
     item = approval_queue_service.get_item(
         item_id=item_id,
-        user_id=current_user.id,
+        user_id=current_user["id"],
     )
 
     if item is None:
@@ -128,26 +132,39 @@ def get_approval_queue_item(
     summary="Update an approval queue draft",
 )
 def update_approval_queue_item(
-    item_id: int,
+    item_id: str,
     payload: ApprovalQueueUpdate,
-    current_user=Depends(get_current_user),
+    current_user: dict = Depends(get_current_user),
 ):
+    user_id = current_user["id"]
+
+    existing_item = approval_queue_service.get_item(
+        item_id=item_id,
+        user_id=user_id,
+    )
+
+    if existing_item is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Approval queue item not found.",
+        )
+
     try:
         item = approval_queue_service.update_draft(
             item_id=item_id,
-            user_id=current_user.id,
+            user_id=user_id,
             draft_body=payload.draft_body,
         )
-    except ValueError as exc:
+    except ApprovalQueueError as exc:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
 
     if item is None:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Approval queue item not found.",
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Approval queue item cannot be edited in its current state.",
         )
 
     return item
@@ -159,24 +176,31 @@ def update_approval_queue_item(
     summary="Approve an email reply draft",
 )
 def approve_approval_queue_item(
-    item_id: int,
-    current_user=Depends(get_current_user),
+    item_id: str,
+    current_user: dict = Depends(get_current_user),
 ):
-    try:
-        item = approval_queue_service.approve_item(
-            item_id=item_id,
-            user_id=current_user.id,
-        )
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-        ) from exc
+    user_id = current_user["id"]
 
-    if item is None:
+    existing_item = approval_queue_service.get_item(
+        item_id=item_id,
+        user_id=user_id,
+    )
+
+    if existing_item is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Approval queue item not found.",
+        )
+
+    item = approval_queue_service.approve_item(
+        item_id=item_id,
+        user_id=user_id,
+    )
+
+    if item is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Approval queue item cannot be approved in its current state.",
         )
 
     return item
@@ -188,24 +212,31 @@ def approve_approval_queue_item(
     summary="Reject an email reply draft",
 )
 def reject_approval_queue_item(
-    item_id: int,
-    current_user=Depends(get_current_user),
+    item_id: str,
+    current_user: dict = Depends(get_current_user),
 ):
-    try:
-        item = approval_queue_service.reject_item(
-            item_id=item_id,
-            user_id=current_user.id,
-        )
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-        ) from exc
+    user_id = current_user["id"]
 
-    if item is None:
+    existing_item = approval_queue_service.get_item(
+        item_id=item_id,
+        user_id=user_id,
+    )
+
+    if existing_item is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Approval queue item not found.",
+        )
+
+    item = approval_queue_service.reject_item(
+        item_id=item_id,
+        user_id=user_id,
+    )
+
+    if item is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Approval queue item cannot be rejected in its current state.",
         )
 
     return item
@@ -217,18 +248,25 @@ def reject_approval_queue_item(
     summary="Get approval queue item history",
 )
 def get_approval_queue_history(
-    item_id: int,
-    current_user=Depends(get_current_user),
+    item_id: str,
+    current_user: dict = Depends(get_current_user),
 ):
-    history = approval_queue_service.get_history(
+    user_id = current_user["id"]
+
+    item = approval_queue_service.get_item(
         item_id=item_id,
-        user_id=current_user.id,
+        user_id=user_id,
     )
 
-    if history is None:
+    if item is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Approval queue item not found.",
         )
+
+    history = approval_queue_service.get_history(
+        item_id=item_id,
+        user_id=user_id,
+    )
 
     return {"history": history}
