@@ -140,6 +140,22 @@ class ApprovalQueueService:
         details: dict | None = None
     ):
 
+        action_messages = {
+            "created": "Email added to approval queue.",
+            "draft_updated": "Suggested reply was updated.",
+            "approved": "Reply approved.",
+            "rejected": "Reply rejected.",
+            "sending_started": "Email sending started through Gmail.",
+            "sent": "Email successfully sent through Gmail.",
+            "sending_failed": "Email sending failed."
+        }
+
+        history_details = dict(details or {})
+        history_details.setdefault(
+            "message",
+            action_messages.get(action, "Queue activity recorded.")
+        )
+
         connection.execute("""
             INSERT INTO approval_queue_history (
                 id,
@@ -155,7 +171,7 @@ class ApprovalQueueService:
             queue_item_id,
             user_id,
             action,
-            json.dumps(details or {}),
+            json.dumps(history_details),
             self._now()
         ))
 
