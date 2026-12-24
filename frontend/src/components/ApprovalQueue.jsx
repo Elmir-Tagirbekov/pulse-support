@@ -19,6 +19,16 @@ const STATUS_OPTIONS = [
   'failed',
 ]
 
+const HISTORY_ACTION_LABELS = {
+  created: 'Email added to queue',
+  draft_updated: 'Draft updated',
+  approved: 'Reply approved',
+  rejected: 'Reply rejected',
+  sending_started: 'Email sending started',
+  sent: 'Email successfully sent',
+  sending_failed: 'Email sending failed',
+}
+
 function formatDate(value) {
   if (!value) return 'Unknown date'
 
@@ -27,6 +37,18 @@ function formatDate(value) {
   if (Number.isNaN(date.getTime())) return value
 
   return date.toLocaleString()
+}
+
+function getHistoryDetails(details) {
+  if (!details) return {}
+
+  if (typeof details === 'object') return details
+
+  try {
+    return JSON.parse(details)
+  } catch {
+    return { message: details }
+  }
 }
 
 function ApprovalQueue() {
@@ -449,30 +471,47 @@ function ApprovalQueue() {
                   </p>
                 ) : (
                   <div className="approval-history-list">
-                    {history.map((entry) => (
-                      <div
-                        className="approval-history-entry"
-                        key={entry.id}
-                      >
-                        <div className="approval-history-dot" />
+                    {history.map((entry) => {
+                      const details = getHistoryDetails(entry.details)
 
-                        <div>
-                          <strong>{entry.action}</strong>
+                      return (
+                        <div
+                          className="approval-history-entry"
+                          key={entry.id}
+                        >
+                          <div className="approval-history-dot" />
 
-                          <span>
-                            {formatDate(entry.created_at)}
-                          </span>
+                          <div>
+                            <strong>
+                              {HISTORY_ACTION_LABELS[entry.action] ||
+                                entry.action.replaceAll('_', ' ')}
+                            </strong>
 
-                          {entry.details && (
-                            <p>
-                              {typeof entry.details === 'string'
-                                ? entry.details
-                                : JSON.stringify(entry.details)}
-                            </p>
-                          )}
+                            <span>
+                              {formatDate(entry.created_at)}
+                            </span>
+
+                            {details.message && (
+                              <p className="history-message">
+                                {details.message}
+                              </p>
+                            )}
+
+                            {details.error && (
+                              <p className="history-error">
+                                Error: {details.error}
+                              </p>
+                            )}
+
+                            {details.gmail_sent_message_id && (
+                              <p className="history-meta">
+                                Gmail Message ID: {details.gmail_sent_message_id}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
               </div>
