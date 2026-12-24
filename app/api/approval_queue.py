@@ -1,6 +1,8 @@
 import logging
+from email.utils import parseaddr
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from googleapiclient.errors import HttpError
 
 from app.api.auth import get_current_user
 from app.schemas.approval_queue import (
@@ -196,7 +198,6 @@ def approve_approval_queue_item(
             detail="Approval queue item not found.",
         )
 
-    # Only pending drafts can be approved.
     approved_item = approval_queue_service.approve_item(
         item_id=item_id,
         user_id=user_id,
@@ -208,7 +209,6 @@ def approve_approval_queue_item(
             detail="This email has already been approved, rejected, or processed.",
         )
 
-    # Atomically claim the approved item for sending.
     sending_item = approval_queue_service.mark_sending(
         item_id=item_id,
         user_id=user_id,
@@ -227,12 +227,95 @@ def approve_approval_queue_item(
         )
 
     try:
-        # Gmail credentials are loaded for this authenticated user.
-        send_result = gmail_send_service.send_email(
+        # Import locally to avoid circular imports.
+        from app.api.gmail import get_gmail_client
+
+        # Retrieve the original Gmail message.
+        gmail_client = get_gmail_client(user_id)
+
+        original_message = (
+            gmail_client.users()
+            .messages()
+            .get(
+                userId="me",
+                id=sending_item["gmail_message_id"],
+                format="full",
+            )
+            .execute()
+        )
+
+        original_headers = {
+            header["name"].lower(): header["value"]
+            for header in original_message.get("payload", {}).get("headers", [])
+        }
+
+        original_message_id = original_headers.get("message-id")
+
+        if not original_message_id:
+            raise GmailSendError(
+                "The original email does not contain a Message-ID header. "
+                "A threaded reply cannot be sent.",
+                status_code=422,
+            )
+
+        thread_id = sending_item.get("gmail_thread_id")
+
+        if not thread_id:
+            raise GmailSendError(
+                "The original Gmail thread ID is missing. "
+                "A threaded reply cannot be sent.",
+                status_code=422,
+            )
+
+        # Reply to the original sender.
+        original_sender = parseaddr(
+            original_headers.get("from", "")
+        )[1]
+
+        if not original_sender:
+            raise GmailSendError(
+                "Could not determine the original email sender.",
+                status_code=422,
+            )
+
+        # Build the References header according to the original conversation.
+        references_parts = []
+
+        existing_references = original_headers.get("references", "").strip()
+        original_in_reply_to = original_headers.get(
+            "in-reply-to", ""
+        ).strip()
+
+        if existing_references:
+            references_parts.append(existing_references)
+        elif original_in_reply_to:
+            references_parts.append(original_in_reply_to)
+
+        if original_message_id not in " ".join(references_parts):
+            references_parts.append(original_message_id)
+
+        references = " ".join(references_parts)
+
+        # Use the original subject so Gmail can identify the conversation.
+        original_subject = original_headers.get(
+            "subject",
+            sending_item["subject"],
+        )
+
+        reply_subject = original_subject
+
+        if not reply_subject.lower().startswith("re:"):
+            reply_subject = f"Re: {reply_subject}"
+
+        # Send the response inside the original Gmail thread.
+        send_result = gmail_send_service.send_reply(
             user_id=user_id,
-            recipient=sending_item["recipient"],
-            subject=sending_item["subject"],
+            recipient=original_sender,
+            subject=reply_subject,
             body=sending_item["draft_body"],
+            thread_id=thread_id,
+            in_reply_to=original_message_id,
+            references=references,
         )
 
         sent_item = approval_queue_service.mark_sent(
@@ -252,7 +335,7 @@ def approve_approval_queue_item(
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=(
-                    "Gmail sent the email, but the approval queue "
+                    "Gmail sent the reply, but the approval queue "
                     "could not update its status."
                 ),
             )
@@ -276,6 +359,26 @@ def approve_approval_queue_item(
         raise HTTPException(
             status_code=exc.status_code,
             detail=str(exc),
+        ) from exc
+
+    except HttpError as exc:
+        approval_queue_service.mark_failed(
+            item_id=item_id,
+            user_id=user_id,
+            error_message="Could not retrieve the original Gmail message.",
+        )
+
+        error_status = getattr(exc.resp, "status", 502)
+
+        logger.exception(
+            "Could not retrieve original Gmail message. user_id=%s item_id=%s",
+            user_id,
+            item_id,
+        )
+
+        raise HTTPException(
+            status_code=error_status,
+            detail="Could not retrieve the original Gmail message.",
         ) from exc
 
     except HTTPException:
