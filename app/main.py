@@ -13,6 +13,7 @@ from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
 from app.api.conversations import router as conversations_router
 from app.api.gmail import router as gmail_router
+from app.api.customers import router as customers_router
 
 from app.core.config import settings
 from app.core.limiter import limiter
@@ -86,6 +87,13 @@ tags_metadata = [
         )
     },
     {
+        "name": "Customers",
+        "description": (
+            "View Gmail customers, customer profiles, "
+            "and email communication history."
+        )
+    },
+    {
         "name": "System",
         "description": (
             "System endpoints for checking API availability "
@@ -118,6 +126,8 @@ An AI-powered customer support backend built with FastAPI.
 - Automatic AI draft creation for approval-mode senders.
 - Approval Queue for AI-generated email drafts.
 - Audit history for approval decisions.
+- Customer profiles and Gmail communication history.
+- Customer search and email statistics.
 - Request tracking with unique Request IDs.
 - Application logging and error handling.
 - Database health monitoring.
@@ -133,6 +143,7 @@ An AI-powered customer support backend built with FastAPI.
 - **Gmail Integration:** Connect and manage Gmail accounts.
 - **Email Automation:** Configure email automation rules.
 - **Approval Queue:** Review and manage AI-generated drafts.
+- **Customers:** View customers and their email history.
 - **System:** Check API and database health.
 
 All responses use JSON unless the endpoint returns an empty response.
@@ -179,6 +190,7 @@ app.include_router(chat_router)
 app.include_router(conversations_router)
 app.include_router(gmail_router)
 app.include_router(approval_queue_router)
+app.include_router(customers_router)
 
 
 @app.get(

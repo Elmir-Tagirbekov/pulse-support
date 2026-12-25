@@ -12,6 +12,7 @@ import {
 import ChatAssistant from './ChatAssistant.jsx'
 import GmailInbox from './components/gmail/GmailInbox.jsx'
 import ApprovalQueue from './components/ApprovalQueue.jsx'
+import Customers from './components/Customers.jsx'
 
 const PAGE_SIZE = 20
 
@@ -190,8 +191,11 @@ function Sidebar({ total, activePage, onNavigate }) {
 
         <a
           href="#customers"
-          className="nav-item"
-          onClick={(event) => event.preventDefault()}
+          className={`nav-item ${activePage === 'customers' ? 'active' : ''}`}
+          onClick={(event) => {
+            event.preventDefault()
+            onNavigate('customers')
+          }}
         >
           <Icon name="users" />
           <span>Customers</span>
@@ -1350,13 +1354,15 @@ function App() {
                 ? 'Approval Queue'
                 : activePage === 'inbox'
                   ? 'Gmail Inbox'
-                  : activePage === 'ai-assistant'
-                    ? 'AI Assistant'
-                    : selectedConversation
-                      ? getConversationTitle(selectedConversation)
-                      : activePage === 'conversations'
-                        ? 'Conversations'
-                        : 'Dashboard'}
+                  : activePage === 'customers'
+                    ? 'Customers'
+                    : activePage === 'ai-assistant'
+                      ? 'AI Assistant'
+                      : selectedConversation
+                        ? getConversationTitle(selectedConversation)
+                        : activePage === 'conversations'
+                          ? 'Conversations'
+                          : 'Dashboard'}
             </strong>
           </div>
 
@@ -1372,6 +1378,9 @@ function App() {
 
           ) : activePage === 'inbox' ? (
             <GmailInbox />
+
+          ) : activePage === 'customers' ? (
+            <Customers />
 
           ) : activePage === 'ai-assistant' ? (
 

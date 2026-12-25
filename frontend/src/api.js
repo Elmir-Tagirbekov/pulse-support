@@ -581,6 +581,43 @@ export async function getApprovalQueueHistory(itemId) {
 
 
 // ==============================
+// CUSTOMERS API
+// ==============================
+
+
+// Get customers with search and pagination
+export async function getCustomers(
+  search = '',
+  limit = 20,
+  offset = 0
+) {
+  const params = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  })
+
+  if (search.trim()) {
+    params.set('search', search.trim())
+  }
+
+  return apiRequest(`/customers?${params.toString()}`, {
+    method: 'GET',
+  })
+}
+
+
+// Get a customer profile and email history
+export async function getCustomer(customerEmail) {
+  return apiRequest(
+    `/customers/${encodeURIComponent(customerEmail)}`,
+    {
+      method: 'GET',
+    }
+  )
+}
+
+
+// ==============================
 // Authentication utilities
 // ==============================
 
