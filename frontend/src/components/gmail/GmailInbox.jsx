@@ -6,14 +6,11 @@ import {
   getGmailEmail,
   getGmailEmails,
   getGmailStatus,
-  analyzeGmailEmail,
   sendGmailEmail,
   getEmailAutomationRules,
   saveEmailAutomationRule,
   deleteEmailAutomationRule,
 } from '../../api'
-
-import { createApprovalQueueDraft } from '../../approvalQueueApi'
 
 import './GmailInbox.css'
 
@@ -23,9 +20,7 @@ function formatDate(dateString) {
 
   const date = new Date(dateString)
 
-  if (Number.isNaN(date.getTime())) {
-    return dateString
-  }
+  if (Number.isNaN(date.getTime())) return dateString
 
   return new Intl.DateTimeFormat('en', {
     month: 'short',
@@ -39,9 +34,7 @@ function formatDate(dateString) {
 function getSenderName(sender = '') {
   const match = sender.match(/^"?([^"<]+)"?\s*</)
 
-  if (match) {
-    return match[1].trim()
-  }
+  if (match) return match[1].trim()
 
   return sender || 'Unknown sender'
 }
@@ -50,20 +43,13 @@ function getSenderName(sender = '') {
 function getSenderEmail(sender = '') {
   const match = sender.match(/<([^>]+)>/)
 
-  if (match) {
-    return match[1].trim().toLowerCase()
-  }
+  if (match) return match[1].trim().toLowerCase()
 
   const emailMatch = sender.match(
     /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i
   )
 
   return emailMatch ? emailMatch[0].toLowerCase() : ''
-}
-
-
-function getPriorityClass(priority = '') {
-  return priority.toLowerCase()
 }
 
 
@@ -108,16 +94,7 @@ function GmailInbox() {
 
   const [actionLoading, setActionLoading] = useState(false)
 
-  // AI Analyzer state
-  const [analysis, setAnalysis] = useState(null)
-  const [analyzing, setAnalyzing] = useState(false)
-  const [copySuccess, setCopySuccess] = useState(false)
-
-  // Approval Queue state
-  const [addingToQueue, setAddingToQueue] = useState(false)
-  const [queueSuccess, setQueueSuccess] = useState('')
-
-  // Email Automation state
+  // Email Automation rules
   const [automationRules, setAutomationRules] = useState([])
   const [loadingRules, setLoadingRules] = useState(false)
   const [savingRule, setSavingRule] = useState(false)
@@ -126,7 +103,7 @@ function GmailInbox() {
   const [newRuleEmail, setNewRuleEmail] = useState('')
   const [newRuleMode, setNewRuleMode] = useState('manual')
 
-  // Manual Reply Composer state
+  // Manual Reply Composer
   const [replyComposerOpen, setReplyComposerOpen] = useState(false)
   const [replyRecipient, setReplyRecipient] = useState('')
   const [replySubject, setReplySubject] = useState('')
@@ -166,16 +143,10 @@ function GmailInbox() {
     setLoadingEmails(true)
     setError('')
     setSelectedEmail(null)
-    setAnalysis(null)
-    setQueueSuccess('')
     resetReplyComposer()
 
     try {
-      const data = await getGmailEmails(
-        query,
-        20,
-        pageToken
-      )
+      const data = await getGmailEmails(query, 20, pageToken)
 
       setEmails(data.emails || [])
       setNextPageToken(data.next_page_token || null)
@@ -194,7 +165,6 @@ function GmailInbox() {
 
     try {
       const data = await getEmailAutomationRules()
-
       setAutomationRules(data.rules || [])
     } catch (err) {
       setError(err.message)
@@ -216,9 +186,7 @@ function GmailInbox() {
       )
     }
 
-    const timeout = window.setTimeout(() => {
-      loadStatus()
-    }, 0)
+    const timeout = window.setTimeout(loadStatus, 0)
 
     return () => window.clearTimeout(timeout)
   }, [loadStatus])
@@ -228,10 +196,7 @@ function GmailInbox() {
     if (!status.connected) return
 
     const timeout = window.setTimeout(() => {
-      loadEmails(
-        activeSearch,
-        pageTokens[currentPage] || null
-      )
+      loadEmails(activeSearch, pageTokens[currentPage] || null)
     }, 0)
 
     return () => window.clearTimeout(timeout)
@@ -247,9 +212,7 @@ function GmailInbox() {
   useEffect(() => {
     if (!status.connected) return
 
-    const timeout = window.setTimeout(() => {
-      loadAutomationRules()
-    }, 0)
+    const timeout = window.setTimeout(loadAutomationRules, 0)
 
     return () => window.clearTimeout(timeout)
   }, [status.connected, loadAutomationRules])
@@ -261,7 +224,6 @@ function GmailInbox() {
 
     try {
       const data = await connectGmail()
-
       window.location.assign(data.authorization_url)
     } catch (err) {
       setError(err.message)
@@ -290,8 +252,6 @@ function GmailInbox() {
 
       setEmails([])
       setSelectedEmail(null)
-      setAnalysis(null)
-      setQueueSuccess('')
       setPageTokens([null])
       setCurrentPage(0)
       setNextPageToken(null)
@@ -316,9 +276,6 @@ function GmailInbox() {
 
   async function handleSelectEmail(email) {
     setSelectedEmail(null)
-    setAnalysis(null)
-    setCopySuccess(false)
-    setQueueSuccess('')
     resetReplyComposer()
     setLoadingDetails(true)
     setError('')
@@ -330,90 +287,6 @@ function GmailInbox() {
       setError(err.message)
     } finally {
       setLoadingDetails(false)
-    }
-  }
-
-
-  async function handleAnalyzeEmail() {
-    if (!selectedEmail?.id) return
-
-    setAnalyzing(true)
-    setAnalysis(null)
-    setQueueSuccess('')
-    setError('')
-    setCopySuccess(false)
-
-    try {
-      const data = await analyzeGmailEmail(selectedEmail.id)
-
-      setAnalysis(data.analysis)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setAnalyzing(false)
-    }
-  }
-
-
-  async function handleCopyReply() {
-    const reply = analysis?.suggested_reply
-
-    if (!reply) return
-
-    try {
-      await navigator.clipboard.writeText(reply)
-
-      setCopySuccess(true)
-
-      window.setTimeout(() => {
-        setCopySuccess(false)
-      }, 2500)
-    } catch {
-      setError('Unable to copy the reply. Please copy it manually.')
-    }
-  }
-
-
-  // Add Gemini's suggested reply to Approval Queue
-  async function handleAddToApprovalQueue() {
-    if (!selectedEmail?.id || !analysis?.suggested_reply?.trim()) {
-      setError('Please analyze the email first.')
-      return
-    }
-
-    const recipient = getSenderEmail(selectedEmail.from)
-
-    if (!recipient) {
-      setError('Unable to determine the sender email address.')
-      return
-    }
-
-    const originalSubject = selectedEmail.subject || ''
-
-    const subject = /^re:/i.test(originalSubject)
-      ? originalSubject
-      : `Re: ${originalSubject}`
-
-    setAddingToQueue(true)
-    setError('')
-    setQueueSuccess('')
-
-    try {
-      await createApprovalQueueDraft({
-        gmailMessageId: selectedEmail.id,
-        gmailThreadId: selectedEmail.thread_id || null,
-        recipient,
-        subject,
-        draftBody: analysis.suggested_reply,
-      })
-
-      setQueueSuccess(
-        'AI reply added to Approval Queue successfully.'
-      )
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setAddingToQueue(false)
     }
   }
 
@@ -434,20 +307,6 @@ function GmailInbox() {
     setSendSuccess('')
     setError('')
     setReplyComposerOpen(true)
-  }
-
-
-  function handleUseAiReply() {
-    const suggestedReply = analysis?.suggested_reply
-
-    if (!suggestedReply) return
-
-    if (!replyComposerOpen) {
-      handleOpenReplyComposer()
-    }
-
-    setReplyBody(suggestedReply)
-    setSendSuccess('')
   }
 
 
@@ -474,11 +333,7 @@ function GmailInbox() {
     setSendSuccess('')
 
     try {
-      await sendGmailEmail(
-        recipient,
-        subject,
-        body
-      )
+      await sendGmailEmail(recipient, subject, body)
 
       setSendSuccess('Email sent successfully.')
       setReplyBody('')
@@ -504,10 +359,7 @@ function GmailInbox() {
     setError('')
 
     try {
-      await saveEmailAutomationRule(
-        emailAddress,
-        newRuleMode
-      )
+      await saveEmailAutomationRule(emailAddress, newRuleMode)
 
       setNewRuleEmail('')
       setNewRuleMode('manual')
@@ -559,7 +411,8 @@ function GmailInbox() {
 
   function getEmailAutomationMode(emailAddress) {
     const rule = automationRules.find(
-      (item) => item.email_address.toLowerCase() === emailAddress.toLowerCase()
+      (item) =>
+        item.email_address.toLowerCase() === emailAddress.toLowerCase()
     )
 
     return rule?.mode || 'manual'
@@ -650,9 +503,7 @@ function GmailInbox() {
       {!status.connected ? (
 
         <div className="gmail-connect-card">
-          <div className="gmail-connect-icon">
-            ✉
-          </div>
+          <div className="gmail-connect-icon">✉</div>
 
           <h2>Connect your Gmail account</h2>
 
@@ -682,7 +533,7 @@ function GmailInbox() {
 
         <div className="gmail-workspace">
 
-          {/* EMAIL AUTOMATION RULES */}
+          {/* EMAIL AUTOMATION SETTINGS */}
 
           <section className="gmail-automation">
 
@@ -770,9 +621,7 @@ function GmailInbox() {
             <div className="gmail-automation-list-header">
               <h3>Configured senders</h3>
 
-              <span>
-                {automationRules.length} rules
-              </span>
+              <span>{automationRules.length} rules</span>
             </div>
 
 
@@ -819,7 +668,10 @@ function GmailInbox() {
                         rule.email_address,
                         event.target.value
                       )}
-                      disabled={savingRule || deletingRule === rule.email_address}
+                      disabled={
+                        savingRule ||
+                        deletingRule === rule.email_address
+                      }
                       aria-label={`Automation mode for ${rule.email_address}`}
                     >
                       <option value="manual">Manual</option>
@@ -849,15 +701,15 @@ function GmailInbox() {
           </section>
 
 
+          {/* INBOX SEARCH */}
+
           <div className="gmail-toolbar">
 
             <form
               className="gmail-search"
               onSubmit={handleSearch}
             >
-              <span className="gmail-search-icon">
-                ⌕
-              </span>
+              <span className="gmail-search-icon">⌕</span>
 
               <input
                 type="text"
@@ -903,6 +755,8 @@ function GmailInbox() {
           </div>
 
 
+          {/* EMAIL HISTORY */}
+
           <div className="gmail-content">
 
             <div className="gmail-email-panel">
@@ -910,10 +764,7 @@ function GmailInbox() {
               <div className="gmail-panel-header">
                 <div>
                   <h2>Inbox</h2>
-
-                  <span>
-                    {emails.length} messages
-                  </span>
+                  <span>{emails.length} messages</span>
                 </div>
 
                 <div className="gmail-pagination">
@@ -961,9 +812,7 @@ function GmailInbox() {
                     <button
                       key={email.id}
                       className={`gmail-email-item ${
-                        selectedEmail?.id === email.id
-                          ? 'selected'
-                          : ''
+                        selectedEmail?.id === email.id ? 'selected' : ''
                       }`}
                       onClick={() => handleSelectEmail(email)}
                     >
@@ -973,9 +822,7 @@ function GmailInbox() {
                           {getSenderName(email.from)}
                         </strong>
 
-                        <span>
-                          {formatDate(email.date)}
-                        </span>
+                        <span>{formatDate(email.date)}</span>
                       </div>
 
                       <div className="gmail-email-subject">
@@ -991,10 +838,13 @@ function GmailInbox() {
                   ))}
 
                 </div>
+
               )}
 
             </div>
 
+
+            {/* SELECTED EMAIL */}
 
             <div className="gmail-details-panel">
 
@@ -1012,8 +862,6 @@ function GmailInbox() {
                     className="gmail-back-button"
                     onClick={() => {
                       setSelectedEmail(null)
-                      setAnalysis(null)
-                      setQueueSuccess('')
                       resetReplyComposer()
                     }}
                   >
@@ -1062,7 +910,7 @@ function GmailInbox() {
                   </div>
 
 
-                  {/* MANUAL REPLY BUTTON */}
+                  {/* MANUAL REPLY */}
 
                   <div className="gmail-reply-actions">
                     <button
@@ -1073,8 +921,6 @@ function GmailInbox() {
                     </button>
                   </div>
 
-
-                  {/* MANUAL REPLY COMPOSER */}
 
                   {replyComposerOpen && (
 
@@ -1104,9 +950,7 @@ function GmailInbox() {
                       <form onSubmit={handleSendEmail}>
 
                         <div className="gmail-reply-field">
-                          <label htmlFor="reply-recipient">
-                            To
-                          </label>
+                          <label htmlFor="reply-recipient">To</label>
 
                           <input
                             id="reply-recipient"
@@ -1120,9 +964,7 @@ function GmailInbox() {
 
 
                         <div className="gmail-reply-field">
-                          <label htmlFor="reply-subject">
-                            Subject
-                          </label>
+                          <label htmlFor="reply-subject">Subject</label>
 
                           <input
                             id="reply-subject"
@@ -1137,9 +979,7 @@ function GmailInbox() {
 
 
                         <div className="gmail-reply-field">
-                          <label htmlFor="reply-body">
-                            Message
-                          </label>
+                          <label htmlFor="reply-body">Message</label>
 
                           <textarea
                             id="reply-body"
@@ -1154,18 +994,6 @@ function GmailInbox() {
                             required
                           />
                         </div>
-
-
-                        {analysis?.suggested_reply && (
-                          <button
-                            type="button"
-                            className="gmail-use-ai-reply"
-                            onClick={handleUseAiReply}
-                            disabled={sendingEmail}
-                          >
-                            ✦ Use AI Reply
-                          </button>
-                        )}
 
 
                         {sendSuccess && (
@@ -1212,168 +1040,6 @@ function GmailInbox() {
                     </section>
 
                   )}
-
-
-                  {/* AI EMAIL ANALYZER */}
-
-                  <div className="gmail-analyzer">
-
-                    <div className="gmail-analyzer-header">
-                      <div>
-                        <div className="gmail-eyebrow">
-                          PULSE AI
-                        </div>
-
-                        <h3>AI Email Analysis</h3>
-                      </div>
-
-                      <span className="gmail-ai-badge">
-                        ✦ Gemini
-                      </span>
-                    </div>
-
-                    <p className="gmail-analyzer-description">
-                      Analyze this email and generate a suggested customer reply.
-                    </p>
-
-                    <button
-                      className="gmail-analyze-button"
-                      onClick={handleAnalyzeEmail}
-                      disabled={analyzing}
-                    >
-                      {analyzing
-                        ? 'Analyzing email...'
-                        : analysis
-                          ? '↻ Analyze again'
-                          : '✦ Analyze with AI'}
-                    </button>
-
-
-                    {analyzing && (
-                      <div className="gmail-analysis-loading">
-                        <div className="gmail-analysis-spinner" />
-                        <span>
-                          Gemini is analyzing the email...
-                        </span>
-                      </div>
-                    )}
-
-
-                    {analysis && (
-
-                      <div className="gmail-analysis-results">
-
-                        <div className="gmail-analysis-grid">
-
-                          <div className="gmail-analysis-card">
-                            <span>Category</span>
-                            <strong>{analysis.category || 'Unknown'}</strong>
-                          </div>
-
-                          <div className="gmail-analysis-card">
-                            <span>Priority</span>
-
-                            <strong
-                              className={`gmail-priority ${getPriorityClass(
-                                analysis.priority
-                              )}`}
-                            >
-                              {analysis.priority || 'Unknown'}
-                            </strong>
-                          </div>
-
-                          <div className="gmail-analysis-card">
-                            <span>Sentiment</span>
-                            <strong>{analysis.sentiment || 'Unknown'}</strong>
-                          </div>
-
-                        </div>
-
-
-                        <div className="gmail-analysis-section">
-                          <h4>Customer intent</h4>
-
-                          <p>
-                            {analysis.customer_intent || 'No information available.'}
-                          </p>
-                        </div>
-
-
-                        <div className="gmail-analysis-section">
-                          <h4>Email summary</h4>
-
-                          <p>
-                            {analysis.summary || 'No summary available.'}
-                          </p>
-                        </div>
-
-
-                        <div className="gmail-suggested-reply">
-
-                          <div className="gmail-suggested-reply-header">
-                            <h4>Suggested Reply</h4>
-
-                            <span>AI generated</span>
-                          </div>
-
-                          <div className="gmail-suggested-reply-content">
-                            {analysis.suggested_reply || 'No reply generated.'}
-                          </div>
-
-                          {analysis.suggested_reply && (
-                            <div className="gmail-suggested-reply-actions">
-
-                              <button
-                                className="gmail-copy-button"
-                                onClick={handleCopyReply}
-                              >
-                                {copySuccess
-                                  ? '✓ Copied!'
-                                  : 'Copy Reply'}
-                              </button>
-
-                              <button
-                                className="gmail-use-ai-reply"
-                                onClick={handleUseAiReply}
-                              >
-                                Use AI Reply
-                              </button>
-
-                              <button
-                                type="button"
-                                className="gmail-reply-button"
-                                onClick={handleAddToApprovalQueue}
-                                disabled={addingToQueue || Boolean(queueSuccess)}
-                              >
-                                {addingToQueue
-                                  ? 'Adding...'
-                                  : queueSuccess
-                                    ? '✓ Added to Queue'
-                                    : '+ Add to Approval Queue'}
-                              </button>
-
-                            </div>
-                          )}
-
-                        </div>
-
-
-                        {queueSuccess && (
-                          <div className="gmail-send-success">
-                            ✓ {queueSuccess}
-                          </div>
-                        )}
-
-
-                        <div className="gmail-analysis-disclaimer">
-                          Review the suggested reply before sending it to the customer.
-                        </div>
-
-                      </div>
-
-                    )}
-
-                  </div>
 
                 </div>
 

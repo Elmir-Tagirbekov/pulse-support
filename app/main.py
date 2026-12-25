@@ -20,6 +20,7 @@ from app.core.logging_config import setup_logging
 from app.core.middleware import RequestTrackingMiddleware
 
 from app.services.conversation_service import conversation_service
+from app.services.gmail_monitor_service import gmail_monitor_service
 
 
 setup_logging()
@@ -32,9 +33,15 @@ async def lifespan(app: FastAPI):
 
     logger.info("Pulse Support API started.")
 
-    yield
+    await gmail_monitor_service.start()
 
-    logger.info("Pulse Support API stopped.")
+    try:
+        yield
+
+    finally:
+        await gmail_monitor_service.stop()
+
+        logger.info("Pulse Support API stopped.")
 
 
 tags_metadata = [
@@ -107,6 +114,8 @@ An AI-powered customer support backend built with FastAPI.
 - AI-powered email analysis.
 - Manual Gmail email sending.
 - Email automation rules.
+- Background Gmail inbox monitoring.
+- Automatic AI draft creation for approval-mode senders.
 - Approval Queue for AI-generated email drafts.
 - Audit history for approval decisions.
 - Request tracking with unique Request IDs.
