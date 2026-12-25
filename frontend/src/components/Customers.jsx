@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getCustomers, getCustomer } from '../api.js'
 
 function formatDate(value) {
@@ -9,6 +9,12 @@ function formatDate(value) {
   if (Number.isNaN(date.getTime())) return 'Unknown'
 
   return date.toLocaleString()
+}
+
+function formatCount(value) {
+  const number = Number(value)
+
+  return Number.isFinite(number) ? number : 0
 }
 
 function getInitials(name, email) {
@@ -38,6 +44,7 @@ function CustomerAvatar({ name, email, size = 42 }) {
         fontSize: size > 40 ? '13px' : '11px',
         fontWeight: 700,
       }}
+      aria-hidden="true"
     >
       {getInitials(name, email)}
     </div>
@@ -67,13 +74,19 @@ function MetricCard({ label, value, color }) {
           color: color || '#292940',
         }}
       >
-        {value}
+        {formatCount(value)}
       </strong>
     </div>
   )
 }
 
 function CustomerProfile({ customer, onBack }) {
+  const received = formatCount(customer.total_received)
+  const sent = formatCount(customer.total_sent)
+  const history = Array.isArray(customer.history)
+    ? customer.history
+    : []
+
   return (
     <section>
       <button
@@ -143,19 +156,19 @@ function CustomerProfile({ customer, onBack }) {
         >
           <MetricCard
             label="Received emails"
-            value={customer.total_received}
+            value={received}
             color="#5685df"
           />
 
           <MetricCard
             label="Sent emails"
-            value={customer.total_sent}
+            value={sent}
             color="#2eaa78"
           />
 
           <MetricCard
             label="Total emails"
-            value={customer.total_received + customer.total_sent}
+            value={received + sent}
           />
         </div>
 
@@ -170,7 +183,7 @@ function CustomerProfile({ customer, onBack }) {
             Email history
           </h3>
 
-          {!customer.history?.length ? (
+          {!history.length ? (
             <p style={{ color: '#85879a', fontSize: '13px' }}>
               No email history found.
             </p>
@@ -182,12 +195,12 @@ function CustomerProfile({ customer, onBack }) {
                 gap: '12px',
               }}
             >
-              {customer.history.map((email) => {
+              {history.map((email, index) => {
                 const isReceived = email.direction === 'received'
 
                 return (
                   <div
-                    key={email.message_id}
+                    key={email.message_id || `${email.date}-${index}`}
                     style={{
                       border: '1px solid #eeeef4',
                       borderRadius: '10px',
@@ -271,10 +284,13 @@ function Customers() {
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [refreshVersion, setRefreshVersion] = useState(0)
 
   const [selectedCustomer, setSelectedCustomer] = useState(null)
   const [profileLoading, setProfileLoading] = useState(false)
   const [profileError, setProfileError] = useState('')
+
+  const profileRequestId = useRef(0)
 
   const PAGE_SIZE = 20
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -288,24 +304,8 @@ function Customers() {
     return () => clearTimeout(timeout)
   }, [search])
 
-  async function loadCustomers() {
-    setLoading(true)
-    setError('')
-
-    try {
-      const data = await getCustomers(
-        debouncedSearch,
-        PAGE_SIZE,
-        currentPage * PAGE_SIZE
-      )
-
-      setCustomers(data.customers || [])
-      setTotal(data.total || 0)
-    } catch (err) {
-      setError(err.message || 'Failed to load customers.')
-    } finally {
-      setLoading(false)
-    }
+  function loadCustomers() {
+    setRefreshVersion((version) => version + 1)
   }
 
   useEffect(() => {
@@ -323,12 +323,19 @@ function Customers() {
         )
 
         if (active) {
-          setCustomers(data.customers || [])
-          setTotal(data.total || 0)
+          setCustomers(
+            Array.isArray(data.customers)
+              ? data.customers
+              : []
+          )
+
+          setTotal(formatCount(data.total))
         }
       } catch (err) {
         if (active) {
           setError(err.message || 'Failed to load customers.')
+          setCustomers([])
+          setTotal(0)
         }
       } finally {
         if (active) {
@@ -342,21 +349,39 @@ function Customers() {
     return () => {
       active = false
     }
-  }, [debouncedSearch, currentPage])
+  }, [debouncedSearch, currentPage, refreshVersion])
 
   async function openCustomer(email) {
+    const requestId = ++profileRequestId.current
+
     setSelectedCustomer(null)
     setProfileLoading(true)
     setProfileError('')
 
     try {
       const data = await getCustomer(email)
+
+      if (requestId !== profileRequestId.current) return
+
       setSelectedCustomer(data)
     } catch (err) {
-      setProfileError(err.message || 'Failed to load customer profile.')
+      if (requestId !== profileRequestId.current) return
+
+      setProfileError(
+        err.message || 'Failed to load customer profile.'
+      )
     } finally {
-      setProfileLoading(false)
+      if (requestId === profileRequestId.current) {
+        setProfileLoading(false)
+      }
     }
+  }
+
+  function closeCustomer() {
+    profileRequestId.current += 1
+    setSelectedCustomer(null)
+    setProfileLoading(false)
+    setProfileError('')
   }
 
   if (profileLoading) {
@@ -378,8 +403,9 @@ function Customers() {
         </p>
 
         <button
+          type="button"
           className="period-button"
-          onClick={() => setProfileError('')}
+          onClick={closeCustomer}
           style={{ cursor: 'pointer' }}
         >
           Back to customers
@@ -392,7 +418,7 @@ function Customers() {
     return (
       <CustomerProfile
         customer={selectedCustomer}
-        onBack={() => setSelectedCustomer(null)}
+        onBack={closeCustomer}
       />
     )
   }
@@ -542,8 +568,8 @@ function Customers() {
               fontSize: '13px',
             }}
           >
-            {search
-              ? `No customers found for "${search}".`
+            {debouncedSearch
+              ? `No customers found for "${debouncedSearch}".`
               : 'No customers found. Connect your Gmail account and check your inbox.'}
           </div>
         )}
@@ -568,10 +594,12 @@ function Customers() {
                     onClick={() => openCustomer(customer.email)}
                     tabIndex={0}
                     onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
                         openCustomer(customer.email)
                       }
                     }}
+                    aria-label={`Open customer ${customer.name || customer.email}`}
                     style={{ cursor: 'pointer' }}
                   >
                     <td>
@@ -599,13 +627,13 @@ function Customers() {
 
                     <td>
                       <span className="status open">
-                        {customer.total_received}
+                        {formatCount(customer.total_received)}
                       </span>
                     </td>
 
                     <td>
                       <span className="status open">
-                        {customer.total_sent}
+                        {formatCount(customer.total_sent)}
                       </span>
                     </td>
 
