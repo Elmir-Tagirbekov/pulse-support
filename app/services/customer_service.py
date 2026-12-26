@@ -1,6 +1,6 @@
 import logging
 
-from email.utils import parseaddr
+from email.utils import getaddresses, parseaddr
 
 from app.services.gmail_service import gmail_service
 
@@ -63,20 +63,33 @@ class CustomerService:
         return connection["google_email"], messages
 
     @staticmethod
-    def _normalize_email(value: str | None) -> str:
+    def _get_addresses(value: str | None) -> list[tuple[str, str]]:
         if not value:
+            return []
+
+        return [
+            (name.strip(), email.strip().lower())
+            for name, email in getaddresses([value])
+            if email.strip()
+        ]
+
+    @classmethod
+    def _normalize_email(cls, value: str | None) -> str:
+        addresses = cls._get_addresses(value)
+
+        if not addresses:
             return ""
 
-        return parseaddr(value)[1].strip().lower()
+        return addresses[0][1]
 
-    @staticmethod
-    def _get_display_name(value: str | None) -> str | None:
-        if not value:
+    @classmethod
+    def _get_display_name(cls, value: str | None) -> str | None:
+        addresses = cls._get_addresses(value)
+
+        if not addresses:
             return None
 
-        name, _ = parseaddr(value)
-
-        return name.strip() or None
+        return addresses[0][0] or None
 
     def list_customers(
         self,
@@ -88,7 +101,7 @@ class CustomerService:
 
         own_email, messages = self._get_gmail_data(user_id)
 
-        own_email = own_email.lower()
+        own_email = own_email.strip().lower()
 
         customers = {}
 
@@ -98,57 +111,64 @@ class CustomerService:
             recipient = message.get("to", "")
 
             sender_email = self._normalize_email(sender)
-            recipient_email = self._normalize_email(recipient)
+            recipients = self._get_addresses(recipient)
 
-            if (
-                not sender_email
-                or sender_email == own_email
-            ):
-                customer_email = recipient_email
-                customer_name = self._get_display_name(recipient)
+            if not sender_email or sender_email == own_email:
+
                 direction = "sent"
 
+                customer_addresses = [
+                    (name, email)
+                    for name, email in recipients
+                    if email != own_email
+                ]
+
             else:
-                customer_email = sender_email
-                customer_name = self._get_display_name(sender)
+
                 direction = "received"
 
-            if (
-                not customer_email
-                or customer_email == own_email
-            ):
-                continue
+                customer_addresses = [
+                    (self._get_display_name(sender), sender_email)
+                ]
 
-            if customer_email not in customers:
-                customers[customer_email] = {
-                    "email": customer_email,
-                    "name": customer_name,
-                    "last_contact_at": message.get("date"),
-                    "total_received": 0,
-                    "total_sent": 0,
-                    "latest_subject": message.get("subject"),
-                    "latest_snippet": message.get("snippet"),
-                }
+            for customer_name, customer_email in customer_addresses:
 
-            customer = customers[customer_email]
+                if (
+                    not customer_email
+                    or customer_email == own_email
+                ):
+                    continue
 
-            if customer_name and not customer["name"]:
-                customer["name"] = customer_name
+                if customer_email not in customers:
+                    customers[customer_email] = {
+                        "email": customer_email,
+                        "name": customer_name,
+                        "last_contact_at": message.get("date"),
+                        "total_received": 0,
+                        "total_sent": 0,
+                        "latest_subject": message.get("subject"),
+                        "latest_snippet": message.get("snippet"),
+                    }
 
-            if direction == "received":
-                customer["total_received"] += 1
-            else:
-                customer["total_sent"] += 1
+                customer = customers[customer_email]
 
-            message_date = message.get("date")
+                if customer_name and not customer["name"]:
+                    customer["name"] = customer_name
 
-            if message_date and (
-                not customer["last_contact_at"]
-                or message_date > customer["last_contact_at"]
-            ):
-                customer["last_contact_at"] = message_date
-                customer["latest_subject"] = message.get("subject")
-                customer["latest_snippet"] = message.get("snippet")
+                if direction == "received":
+                    customer["total_received"] += 1
+                else:
+                    customer["total_sent"] += 1
+
+                message_date = message.get("date")
+
+                if message_date and (
+                    not customer["last_contact_at"]
+                    or message_date > customer["last_contact_at"]
+                ):
+                    customer["last_contact_at"] = message_date
+                    customer["latest_subject"] = message.get("subject")
+                    customer["latest_snippet"] = message.get("snippet")
 
         result = list(customers.values())
 
@@ -182,7 +202,7 @@ class CustomerService:
 
         own_email, messages = self._get_gmail_data(user_id)
 
-        own_email = own_email.lower()
+        own_email = own_email.strip().lower()
         customer_email = customer_email.strip().lower()
 
         if not customer_email or customer_email == own_email:
@@ -197,21 +217,33 @@ class CustomerService:
             recipient = message.get("to", "")
 
             sender_email = self._normalize_email(sender)
-            recipient_email = self._normalize_email(recipient)
+            recipients = self._get_addresses(recipient)
+
+            recipient_emails = {
+                email
+                for _, email in recipients
+            }
 
             if sender_email == customer_email:
+
                 direction = "received"
+
                 customer_name = (
                     customer_name
                     or self._get_display_name(sender)
                 )
 
-            elif recipient_email == customer_email:
+            elif (
+                sender_email == own_email
+                and customer_email in recipient_emails
+            ):
+
                 direction = "sent"
-                customer_name = (
-                    customer_name
-                    or self._get_display_name(recipient)
-                )
+
+                for name, email in recipients:
+                    if email == customer_email:
+                        customer_name = customer_name or name or None
+                        break
 
             else:
                 continue
