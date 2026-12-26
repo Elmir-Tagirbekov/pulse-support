@@ -1,6 +1,6 @@
 import logging
 
-from email.utils import getaddresses, parseaddr
+from email.utils import getaddresses
 
 from app.services.gmail_service import gmail_service
 
@@ -49,6 +49,7 @@ class CustomerService:
                     metadataHeaders=[
                         "From",
                         "To",
+                        "Cc",
                         "Subject",
                         "Date"
                     ]
@@ -91,6 +92,34 @@ class CustomerService:
 
         return addresses[0][0] or None
 
+    @classmethod
+    def _get_external_recipients(
+        cls,
+        message: dict,
+        own_email: str
+    ) -> list[tuple[str, str]]:
+
+        recipient_values = [
+            message.get("to", ""),
+            message.get("cc", "")
+        ]
+
+        recipients = {}
+
+        for value in recipient_values:
+            for name, email in cls._get_addresses(value):
+
+                if not email or email == own_email:
+                    continue
+
+                if email not in recipients:
+                    recipients[email] = name
+
+        return [
+            (name, email)
+            for email, name in recipients.items()
+        ]
+
     def list_customers(
         self,
         user_id: str,
@@ -108,20 +137,19 @@ class CustomerService:
         for message in messages:
 
             sender = message.get("from", "")
-            recipient = message.get("to", "")
-
             sender_email = self._normalize_email(sender)
-            recipients = self._get_addresses(recipient)
 
-            if not sender_email or sender_email == own_email:
+            if not sender_email:
+                continue
+
+            if sender_email == own_email:
 
                 direction = "sent"
 
-                customer_addresses = [
-                    (name, email)
-                    for name, email in recipients
-                    if email != own_email
-                ]
+                customer_addresses = self._get_external_recipients(
+                    message,
+                    own_email
+                )
 
             else:
 
@@ -214,10 +242,12 @@ class CustomerService:
         for message in messages:
 
             sender = message.get("from", "")
-            recipient = message.get("to", "")
-
             sender_email = self._normalize_email(sender)
-            recipients = self._get_addresses(recipient)
+
+            recipients = self._get_external_recipients(
+                message,
+                own_email
+            )
 
             recipient_emails = {
                 email
@@ -253,7 +283,8 @@ class CustomerService:
                 "thread_id": message.get("thread_id"),
                 "direction": direction,
                 "sender": sender,
-                "recipient": recipient,
+                "recipient": message.get("to"),
+                "cc": message.get("cc"),
                 "subject": message.get("subject"),
                 "date": message.get("date"),
                 "snippet": message.get("snippet")

@@ -7,12 +7,14 @@ def make_message(
     recipient,
     date,
     subject="Test",
+    cc="",
 ):
     return {
         "id": message_id,
         "thread_id": f"thread-{message_id}",
         "from": sender,
         "to": recipient,
+        "cc": cc,
         "subject": subject,
         "date": date,
         "snippet": "Test email",
@@ -121,3 +123,62 @@ def test_customer_profile_includes_received_email():
     assert result["total_received"] == 1
     assert len(result["history"]) == 1
     assert result["history"][0]["direction"] == "received"
+
+
+def test_cc_recipient_is_counted_as_customer():
+    service = make_service([
+        make_message(
+            "1",
+            "me@example.com",
+            "alice@example.com",
+            "2026-12-25T10:00:00",
+            cc="Bob <bob@example.com>",
+        )
+    ])
+
+    result = service.list_customers("user")
+
+    customers = {
+        customer["email"]: customer
+        for customer in result["customers"]
+    }
+
+    assert result["total"] == 2
+    assert customers["alice@example.com"]["total_sent"] == 1
+    assert customers["bob@example.com"]["total_sent"] == 1
+
+
+def test_cc_recipient_has_email_in_customer_history():
+    service = make_service([
+        make_message(
+            "1",
+            "me@example.com",
+            "alice@example.com",
+            "2026-12-25T10:00:00",
+            cc="Bob <bob@example.com>",
+        )
+    ])
+
+    result = service.get_customer("user", "bob@example.com")
+
+    assert result is not None
+    assert result["total_sent"] == 1
+    assert len(result["history"]) == 1
+    assert result["history"][0]["direction"] == "sent"
+
+
+def test_duplicate_recipient_in_to_and_cc_is_counted_once():
+    service = make_service([
+        make_message(
+            "1",
+            "me@example.com",
+            "bob@example.com",
+            "2026-12-25T10:00:00",
+            cc="Bob <bob@example.com>",
+        )
+    ])
+
+    result = service.list_customers("user")
+
+    assert result["total"] == 1
+    assert result["customers"][0]["total_sent"] == 1

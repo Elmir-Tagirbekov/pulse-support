@@ -396,6 +396,7 @@ def extract_headers(
         if name in {
             "from",
             "to",
+            "cc",
             "subject",
             "date"
         }:
@@ -463,6 +464,7 @@ def format_email_metadata(
         "thread_id": message.get("threadId"),
         "from": headers.get("from"),
         "to": headers.get("to"),
+        "cc": headers.get("cc"),
         "subject": headers.get("subject"),
         "date": headers.get("date"),
         "snippet": message.get("snippet", ""),
@@ -790,6 +792,7 @@ def get_gmail_emails(
                 metadataHeaders=[
                     "From",
                     "To",
+                    "Cc",
                     "Subject",
                     "Date"
                 ]
@@ -1048,6 +1051,11 @@ def disconnect_gmail(
         )
     }
 
+
+# --------------------------------------------------
+# GMAIL PERMISSIONS
+# --------------------------------------------------
+
 @router.get(
     "/permissions",
     summary="Check Gmail OAuth permissions"
@@ -1096,7 +1104,8 @@ def gmail_permissions(
         ),
     }
 
-    # --------------------------------------------------
+
+# --------------------------------------------------
 # SEND GMAIL EMAIL
 # --------------------------------------------------
 
