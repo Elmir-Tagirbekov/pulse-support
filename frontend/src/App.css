@@ -1,7 +1,13 @@
+
+/* =========================================
+   PULSE SUPPORT — GLOBAL APP LAYOUT
+========================================= */
+
 .app-layout {
   min-height: 100vh;
   display: flex;
-  background: #f7f8fc;
+  background: #FFFDF2;
+  color: #292940;
 }
 
 .sidebar {
@@ -13,6 +19,7 @@
   padding: 26px 16px 18px;
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
 }
 
 .brand {
@@ -114,7 +121,7 @@
   color: #a5a5bd;
   text-decoration: none;
   font-size: 13px;
-  transition: 0.2s ease;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
 }
 
 .nav-item:hover {
@@ -177,16 +184,21 @@
   font-weight: 700;
 }
 
+/* =========================================
+   MAIN CONTENT AND TOPBAR
+========================================= */
+
 .main-content {
   flex: 1;
   min-width: 0;
+  background: #FFFDF2;
 }
 
 .topbar {
   height: 76px;
   padding: 0 38px;
-  background: #fff;
-  border-bottom: 1px solid #eaebf1;
+  background: #fffef9;
+  border-bottom: 1px solid #eeecdf;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -219,14 +231,20 @@
   width: 225px;
   height: 37px;
   padding: 0 10px;
-  border: 1px solid #e9eaf0;
-  background: #fafbfe;
-  border-radius: 7px;
+  border: 1px solid #eceadd;
+  background: #fffef9;
+  border-radius: 8px;
   color: #999bac;
   display: flex;
   align-items: center;
   gap: 9px;
   font-size: 11px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.search-button:hover {
+  border-color: #c9bff8;
+  box-shadow: 0 2px 8px rgba(113, 92, 226, 0.07);
 }
 
 .search-button kbd {
@@ -245,6 +263,12 @@
   color: #77798e;
   display: grid;
   place-items: center;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.notification-button:hover {
+  color: #715ce2;
 }
 
 .notification-button span {
@@ -255,7 +279,7 @@
   background: #ed7182;
   top: 0;
   right: 0;
-  border: 1px solid white;
+  border: 1px solid #fffef9;
 }
 
 .topbar-avatar {
@@ -264,6 +288,10 @@
   background: #e7e2ff;
   color: #6753cb;
 }
+
+/* =========================================
+   DASHBOARD
+========================================= */
 
 .dashboard-content {
   max-width: 1600px;
@@ -312,23 +340,29 @@
   align-items: center;
   gap: 8px;
   border: 0;
-  border-radius: 8px;
-  background: #715ce2;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #806bea, #6953d5);
   color: white;
   font-size: 12px;
   font-weight: 600;
-  box-shadow: 0 4px 10px #715ce226;
+  box-shadow: 0 5px 13px rgba(113, 92, 226, 0.2);
   cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .new-conversation:hover {
-  background: #604bd0;
+  transform: translateY(-2px);
+  box-shadow: 0 7px 17px rgba(113, 92, 226, 0.28);
 }
 
 .new-conversation span {
   font-size: 19px;
   font-weight: 400;
 }
+
+/* =========================================
+   STATISTICS CARDS
+========================================= */
 
 .stats-grid {
   display: grid;
@@ -341,9 +375,17 @@
 .chart-card,
 .performance-card,
 .conversations-card {
-  background: #fff;
-  border: 1px solid #eaebf2;
-  border-radius: 11px;
+  background: #fffef9;
+  border: 1px solid #eeecdf;
+  border-radius: 13px;
+  box-shadow: 0 3px 12px rgba(49, 43, 20, 0.025);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.stat-card:hover,
+.chart-card:hover,
+.performance-card:hover {
+  box-shadow: 0 7px 20px rgba(49, 43, 20, 0.055);
 }
 
 .stat-card {
@@ -365,9 +407,9 @@
 }
 
 .stat-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
 }
@@ -417,6 +459,10 @@
   color: #a0a1b0;
 }
 
+/* =========================================
+   ANALYTICS OVERVIEW
+========================================= */
+
 .overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.8fr) minmax(260px, 1fr);
@@ -452,12 +498,18 @@
 .period-button {
   height: 32px;
   padding: 0 10px;
-  border: 1px solid #e9eaf0;
-  border-radius: 6px;
-  background: #fff;
+  border: 1px solid #eceadd;
+  border-radius: 7px;
+  background: #fffef9;
   color: #727489;
   font-size: 10px;
   cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.period-button:hover:not(:disabled) {
+  border-color: #c9bff8;
+  background: #f9f7ff;
 }
 
 .period-button span {
@@ -518,7 +570,7 @@
 }
 
 .chart-grid div {
-  border-top: 1px dashed #ececf3;
+  border-top: 1px dashed #eeecdf;
 }
 
 .chart-bars {
@@ -534,14 +586,15 @@
   flex: 1;
   max-width: 17px;
   min-width: 3px;
-  background: linear-gradient(180deg, #9787f1, #7563df);
-  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, #a394f4, #7563df);
+  border-radius: 5px 5px 0 0;
   opacity: 0.88;
-  transition: opacity 0.2s;
+  transition: opacity 0.2s ease, filter 0.2s ease;
 }
 
 .chart-bar:hover {
   opacity: 1;
+  filter: brightness(1.08);
 }
 
 .chart-x-axis {
@@ -554,6 +607,10 @@
   color: #a3a5b5;
   font-size: 9px;
 }
+
+/* =========================================
+   AI PERFORMANCE
+========================================= */
 
 .ai-status {
   display: flex;
@@ -583,7 +640,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: conic-gradient(#7663e3 0% 94%, #efeff6 94% 100%);
+  background: conic-gradient(#7663e3 0% 94%, #efeff0 94% 100%);
   position: relative;
 }
 
@@ -593,7 +650,7 @@
   width: 116px;
   height: 116px;
   border-radius: 50%;
-  background: #fff;
+  background: #fffef9;
 }
 
 .score-circle > div {
@@ -652,10 +709,14 @@
   gap: 7px;
   padding-top: 15px;
   margin-top: 15px;
-  border-top: 1px solid #f0f0f5;
+  border-top: 1px solid #eeecdf;
   color: #42a47d;
   font-size: 10px;
 }
+
+/* =========================================
+   RECENT CONVERSATIONS
+========================================= */
 
 .recent-section {
   margin-bottom: 20px;
@@ -673,11 +734,17 @@
   text-decoration: none;
   font-size: 11px;
   font-weight: 600;
+  transition: color 0.2s ease;
+}
+
+.view-all:hover {
+  color: #5944c4;
 }
 
 .table-wrapper {
   overflow-x: auto;
   margin-top: 18px;
+  border-radius: 8px;
 }
 
 table {
@@ -688,7 +755,7 @@ table {
 }
 
 thead {
-  background: #fafafe;
+  background: #faf9f1;
 }
 
 th {
@@ -701,7 +768,15 @@ th {
 
 td {
   padding: 13px 10px;
-  border-bottom: 1px solid #f0f0f5;
+  border-bottom: 1px solid #f0efe6;
+}
+
+tbody tr {
+  transition: background 0.15s ease;
+}
+
+tbody tr:hover {
+  background: #fcfbf5;
 }
 
 tbody tr:last-child td {
@@ -774,7 +849,7 @@ tbody tr:last-child td {
   align-items: center;
   gap: 6px;
   padding: 5px 8px;
-  border-radius: 5px;
+  border-radius: 6px;
   font-size: 9px;
   font-weight: 600;
 }
@@ -822,7 +897,16 @@ tbody tr:last-child td {
   background: none;
   color: #999bad;
   cursor: pointer;
+  transition: color 0.2s ease;
 }
+
+.more-button:hover {
+  color: #715ce2;
+}
+
+/* =========================================
+   DASHBOARD FOOTER
+========================================= */
 
 .dashboard-footer {
   display: flex;
@@ -831,6 +915,10 @@ tbody tr:last-child td {
   color: #a1a2b1;
   font-size: 10px;
 }
+
+/* =========================================
+   RESPONSIVE — TABLETS
+========================================= */
 
 @media (max-width: 1100px) {
   .sidebar {
@@ -850,6 +938,10 @@ tbody tr:last-child td {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* =========================================
+   RESPONSIVE — MOBILE
+========================================= */
 
 @media (max-width: 760px) {
   .sidebar {
@@ -924,6 +1016,10 @@ tbody tr:last-child td {
   }
 }
 
+/* =========================================
+   RESPONSIVE — SMALL MOBILE
+========================================= */
+
 @media (max-width: 480px) {
   .stats-grid {
     grid-template-columns: 1fr 1fr;
@@ -955,5 +1051,14 @@ tbody tr:last-child td {
   .dashboard-footer {
     flex-direction: column;
     gap: 6px;
+  }
+
+  .topbar {
+    padding: 0 11px;
+  }
+
+  .breadcrumb {
+    gap: 7px;
+    font-size: 11px;
   }
 }
