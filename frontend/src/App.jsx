@@ -220,8 +220,11 @@ function Sidebar({ total, activePage, onNavigate }) {
 
         <a
           href="#analytics"
-          className="nav-item"
-          onClick={(event) => event.preventDefault()}
+          className={`nav-item ${activePage === 'analytics' ? 'active' : ''}`}
+          onClick={(event) => {
+            event.preventDefault()
+            onNavigate('analytics')
+          }}
         >
           <Icon name="chart" />
           <span>Analytics</span>
@@ -1056,6 +1059,194 @@ function ConversationDetails({
   )
 }
 
+function AnalyticsPage({
+  dashboardStats,
+  statsLoading,
+  statsError,
+  onRefresh,
+}) {
+  const formatNumber = (value) => {
+    if (typeof value !== 'number') {
+      return value ?? 0
+    }
+
+    return value.toLocaleString('en-US', {
+      maximumFractionDigits: 2,
+    })
+  }
+
+  const metrics = [
+    {
+      label: 'Total AI Responses',
+      value: dashboardStats?.total_ai_responses ?? 0,
+      change: 'All time',
+      note: 'Assistant messages',
+      icon: 'message',
+      color: 'purple',
+    },
+    {
+      label: 'Total User Messages',
+      value: dashboardStats?.total_user_messages ?? 0,
+      change: 'All time',
+      note: 'Messages from users',
+      icon: 'users',
+      color: 'blue',
+    },
+    {
+      label: 'Average Messages',
+      value: dashboardStats?.average_messages_per_conversation ?? 0,
+      change: 'Average',
+      note: 'Per conversation',
+      icon: 'chart',
+      color: 'green',
+    },
+    {
+      label: 'AI Response Share',
+      value: `${dashboardStats?.ai_response_share ?? 0}%`,
+      change: 'Overall',
+      note: 'AI share of messages',
+      icon: 'activity',
+      color: 'orange',
+    },
+  ]
+
+  return (
+    <>
+      <section className="welcome-section">
+        <div>
+          <div className="welcome-date">WORKSPACE INSIGHTS</div>
+          <h1>
+            Analytics <span>✦</span>
+          </h1>
+          <p>
+            Monitor conversations and AI activity across your workspace.
+          </p>
+        </div>
+
+        <button className="new-conversation" onClick={onRefresh}>
+          <span>↻</span> Refresh data
+        </button>
+      </section>
+
+      {statsError && (
+        <div
+          role="alert"
+          style={{
+            marginBottom: '16px',
+            padding: '12px 16px',
+            borderRadius: '8px',
+            background: '#fff5f5',
+            color: '#c34f5d',
+            fontSize: '13px',
+          }}
+        >
+          Statistics: {statsError}
+          <button
+            onClick={onRefresh}
+            style={{
+              marginLeft: '12px',
+              border: 'none',
+              background: 'transparent',
+              color: 'inherit',
+              cursor: 'pointer',
+              fontWeight: 600,
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      <section className="stats-grid">
+        {metrics.map((metric) => (
+          <StatCard
+            key={metric.label}
+            stat={{
+              ...metric,
+              value: statsLoading
+                ? '...'
+                : formatNumber(metric.value),
+            }}
+          />
+        ))}
+      </section>
+
+      <section className="overview-grid">
+        <ActivityChart
+          activity={dashboardStats?.activity_last_7_days || []}
+        />
+
+        <div className="performance-card">
+          <div className="card-heading">
+            <div>
+              <h3>AI performance</h3>
+              <p>Conversation activity overview</p>
+            </div>
+
+            <div className="ai-status">
+              <span />
+              Live data
+            </div>
+          </div>
+
+          <div className="performance-score">
+            <div className="score-circle">
+              <div>
+                <strong>
+                  {statsLoading
+                    ? '...'
+                    : `${dashboardStats?.ai_response_share ?? 0}%`}
+                </strong>
+                <span>Response share</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="performance-metrics">
+            <div>
+              <span className="metric-dot purple-dot" />
+              <span>AI responses</span>
+              <strong>
+                {statsLoading
+                  ? '...'
+                  : formatNumber(dashboardStats?.total_ai_responses ?? 0)}
+              </strong>
+            </div>
+
+            <div>
+              <span className="metric-dot blue-dot" />
+              <span>User messages</span>
+              <strong>
+                {statsLoading
+                  ? '...'
+                  : formatNumber(dashboardStats?.total_user_messages ?? 0)}
+              </strong>
+            </div>
+          </div>
+
+          <div className="performance-footer">
+            <Icon name="check" size={16} />
+            Based on stored conversation messages
+          </div>
+        </div>
+      </section>
+
+      <p
+        style={{
+          marginTop: '18px',
+          color: '#85879a',
+          fontSize: '12px',
+          lineHeight: 1.6,
+        }}
+      >
+        AI Response Share is the percentage of assistant messages among
+        all user and assistant messages. It does not represent resolution
+        rate or answer quality.
+      </p>
+    </>
+  )
+}
+
 function App() {
   const [activePage, setActivePage] = useState('dashboard')
 
@@ -1356,7 +1547,9 @@ function App() {
                   ? 'Gmail Inbox'
                   : activePage === 'customers'
                     ? 'Customers'
-                    : activePage === 'ai-assistant'
+                    : activePage === 'analytics'
+                      ? 'Analytics'
+                      : activePage === 'ai-assistant'
                       ? 'AI Assistant'
                       : selectedConversation
                         ? getConversationTitle(selectedConversation)
@@ -1381,6 +1574,14 @@ function App() {
 
           ) : activePage === 'customers' ? (
             <Customers />
+
+          ) : activePage === 'analytics' ? (
+            <AnalyticsPage
+              dashboardStats={dashboardStats}
+              statsLoading={statsLoading}
+              statsError={statsError}
+              onRefresh={loadDashboardStats}
+            />
 
           ) : activePage === 'ai-assistant' ? (
 

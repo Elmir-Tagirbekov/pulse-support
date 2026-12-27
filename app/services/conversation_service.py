@@ -570,16 +570,29 @@ class ConversationService:
                 (user_id,)
             ).fetchone()[0]
 
-            total_messages = connection.execute(
+            message_stats = connection.execute(
                 """
-                SELECT COUNT(messages.id)
+                SELECT
+                    COUNT(messages.id),
+                    SUM(
+                        CASE WHEN messages.role = 'user'
+                        THEN 1 ELSE 0 END
+                    ),
+                    SUM(
+                        CASE WHEN messages.role = 'assistant'
+                        THEN 1 ELSE 0 END
+                    )
                 FROM messages
                 INNER JOIN conversations
                     ON conversations.id = messages.conversation_id
                 WHERE conversations.user_id = ?
                 """,
                 (user_id,)
-            ).fetchone()[0]
+            ).fetchone()
+
+            total_messages = message_stats[0] or 0
+            total_user_messages = message_stats[1] or 0
+            total_ai_responses = message_stats[2] or 0
 
             conversations_today = connection.execute(
                 """
@@ -625,7 +638,6 @@ class ConversationService:
                 "date": (
                     first_day + timedelta(days=day)
                 ).isoformat(),
-
                 "conversations": activity_by_date.get(
                     (
                         first_day + timedelta(days=day)
@@ -636,12 +648,37 @@ class ConversationService:
             for day in range(7)
         ]
 
+        average_messages_per_conversation = (
+            round(total_messages / total_conversations, 2)
+            if total_conversations > 0
+            else 0
+        )
+
+        tracked_messages = (
+            total_user_messages + total_ai_responses
+        )
+
+        ai_response_share = (
+            round(
+                total_ai_responses / tracked_messages * 100,
+                1
+            )
+            if tracked_messages > 0
+            else 0
+        )
+
         return {
             "total_conversations": total_conversations,
             "total_messages": total_messages,
             "conversations_today": conversations_today,
             "active_conversations": active_conversations,
-            "activity_last_7_days": activity
+            "activity_last_7_days": activity,
+            "total_user_messages": total_user_messages,
+            "total_ai_responses": total_ai_responses,
+            "average_messages_per_conversation": (
+                average_messages_per_conversation
+            ),
+            "ai_response_share": ai_response_share
         }
 
     def rename_conversation(
