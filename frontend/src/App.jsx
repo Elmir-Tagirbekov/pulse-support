@@ -1064,6 +1064,8 @@ function AnalyticsPage({
   statsLoading,
   statsError,
   onRefresh,
+  selectedPeriod,
+  onPeriodChange,
 }) {
   const formatNumber = (value) => {
     if (typeof value !== 'number') {
@@ -1171,9 +1173,43 @@ function AnalyticsPage({
         ))}
       </section>
 
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          gap: '8px',
+          marginBottom: '16px',
+        }}
+      >
+        {[7, 30, 90].map((period) => (
+          <button
+            key={period}
+            type="button"
+            onClick={() => onPeriodChange(period)}
+            disabled={statsLoading}
+            style={{
+              padding: '9px 17px',
+              borderRadius: '9px',
+              border: selectedPeriod === period
+                ? '1px solid #7664e8'
+                : '1px solid #e5e3dc',
+              background: selectedPeriod === period
+                ? '#7664e8'
+                : '#ffffff',
+              color: selectedPeriod === period ? '#ffffff' : '#55556b',
+              cursor: statsLoading ? 'wait' : 'pointer',
+              fontWeight: 600,
+              opacity: statsLoading ? 0.7 : 1,
+            }}
+          >
+            {period}D
+          </button>
+        ))}
+      </div>
+
       <section className="overview-grid">
         <ActivityChart
-          activity={dashboardStats?.activity_last_7_days || []}
+          activity={dashboardStats?.activity || dashboardStats?.activity_last_7_days || []}
         />
 
         <div className="performance-card">
@@ -1258,6 +1294,7 @@ function App() {
   const [dashboardStats, setDashboardStats] = useState(null)
   const [statsLoading, setStatsLoading] = useState(true)
   const [statsError, setStatsError] = useState('')
+  const [selectedAnalyticsPeriod, setSelectedAnalyticsPeriod] = useState(7)
 
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -1274,12 +1311,12 @@ function App() {
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
-  async function loadDashboardStats() {
+  async function loadDashboardStats(periodDays = selectedAnalyticsPeriod) {
     setStatsLoading(true)
     setStatsError('')
 
     try {
-      const data = await getDashboardStats()
+      const data = await getDashboardStats(periodDays)
       setDashboardStats(data)
     } catch (err) {
       setStatsError(err.message || 'Failed to load dashboard statistics.')
@@ -1581,6 +1618,11 @@ function App() {
               statsLoading={statsLoading}
               statsError={statsError}
               onRefresh={loadDashboardStats}
+              selectedPeriod={selectedAnalyticsPeriod}
+              onPeriodChange={(period) => {
+                setSelectedAnalyticsPeriod(period)
+                loadDashboardStats(period)
+              }}
             />
 
           ) : activePage === 'ai-assistant' ? (
