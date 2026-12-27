@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import (
     APIRouter,
     Query,
@@ -118,10 +120,15 @@ JWT authentication is required.
     }
 )
 def get_conversation_stats(
+    period: Literal[7, 30, 90] = Query(
+        default=7,
+        description="Analytics period in days: 7, 30, or 90."
+    ),
     current_user: dict = Depends(get_current_user)
 ):
     return conversation_service.get_dashboard_stats(
-        user_id=current_user["id"]
+        user_id=current_user["id"],
+        period_days=period
     )
 
 

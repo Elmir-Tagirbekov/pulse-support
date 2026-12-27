@@ -548,7 +548,11 @@ class ConversationService:
 
         return result[0]
 
-    def get_dashboard_stats(self, user_id: str) -> dict:
+    def get_dashboard_stats(
+        self,
+        user_id: str,
+        period_days: int = 7
+    ) -> dict:
 
         now = datetime.now(timezone.utc)
         today = now.date()
@@ -557,7 +561,10 @@ class ConversationService:
             now - timedelta(hours=24)
         ).isoformat()
 
-        first_day = today - timedelta(days=6)
+        if period_days not in (7, 30, 90):
+            raise ValueError('Period must be 7, 30, or 90 days.')
+
+        first_day = today - timedelta(days=period_days - 1)
 
         with self._get_connection() as connection:
 
@@ -645,7 +652,7 @@ class ConversationService:
                     0
                 )
             }
-            for day in range(7)
+            for day in range(period_days)
         ]
 
         average_messages_per_conversation = (
@@ -672,7 +679,9 @@ class ConversationService:
             "total_messages": total_messages,
             "conversations_today": conversations_today,
             "active_conversations": active_conversations,
-            "activity_last_7_days": activity,
+            "activity_last_7_days": activity if period_days == 7 else [],
+            "activity": activity,
+            "period_days": period_days,
             "total_user_messages": total_user_messages,
             "total_ai_responses": total_ai_responses,
             "average_messages_per_conversation": (
