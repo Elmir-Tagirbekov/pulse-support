@@ -279,7 +279,9 @@ function StatCard({ stat }) {
   )
 }
 
-function ActivityChart({ activity = [] }) {
+function ActivityChart({ activity = [], selectedPeriod = 7 }) {
+  const labelInterval = selectedPeriod === 7 ? 1 : selectedPeriod === 30 ? 5 : 10
+
   const maxCount = Math.max(
     1,
     ...activity.map((item) => item.conversations || 0)
@@ -346,12 +348,14 @@ function ActivityChart({ activity = [] }) {
           </div>
 
           <div className="chart-x-axis">
-            {activity.map((item) => (
+            {activity.map((item, index) => (
               <span key={item.date}>
-                {new Date(`${item.date}T00:00:00`).toLocaleDateString(
-                  'en-US',
-                  { weekday: 'short' }
-                )}
+                {index % labelInterval === 0
+                  ? new Date(`${item.date}T00:00:00`).toLocaleDateString(
+                      'en-US',
+                      { month: 'short', day: 'numeric' }
+                    )
+                  : ''}
               </span>
             ))}
           </div>
@@ -1125,7 +1129,7 @@ function AnalyticsPage({
           </p>
         </div>
 
-        <button className="new-conversation" onClick={onRefresh}>
+        <button className="new-conversation" onClick={() => onRefresh()}>
           <span>↻</span> Refresh data
         </button>
       </section>
@@ -1144,7 +1148,7 @@ function AnalyticsPage({
         >
           Statistics: {statsError}
           <button
-            onClick={onRefresh}
+            onClick={() => onRefresh()}
             style={{
               marginLeft: '12px',
               border: 'none',
@@ -1210,6 +1214,7 @@ function AnalyticsPage({
       <section className="overview-grid">
         <ActivityChart
           activity={dashboardStats?.activity || dashboardStats?.activity_last_7_days || []}
+          selectedPeriod={selectedPeriod}
         />
 
         <div className="performance-card">

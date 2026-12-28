@@ -120,12 +120,18 @@ JWT authentication is required.
     }
 )
 def get_conversation_stats(
-    period: Literal[7, 30, 90] = Query(
+    period: int = Query(
         default=7,
         description="Analytics period in days: 7, 30, or 90."
     ),
     current_user: dict = Depends(get_current_user)
 ):
+    if period not in (7, 30, 90):
+        raise HTTPException(
+            status_code=422,
+            detail="Period must be 7, 30, or 90."
+        )
+
     return conversation_service.get_dashboard_stats(
         user_id=current_user["id"],
         period_days=period

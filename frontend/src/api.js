@@ -90,8 +90,8 @@ export async function getCurrentUser() {
 
 
 // Get dashboard statistics
-export async function getDashboardStats() {
-  return apiRequest('/conversations/stats', {
+export async function getDashboardStats(period = 7) {
+  return apiRequest(`/conversations/stats?period=${period}`, {
     method: 'GET',
   })
 }
