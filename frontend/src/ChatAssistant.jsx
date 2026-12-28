@@ -1,9 +1,98 @@
 import { useEffect, useRef, useState } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import {
   getConversation,
   sendMessageStream,
   regenerateMessage,
 } from './api.js'
+
+function MarkdownCode({ className, children }) {
+  const [copied, setCopied] = useState(false)
+  const isBlock = Boolean(className) || String(children).includes('\n')
+
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(String(children).replace(/\n$/, ''))
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  if (!isBlock) {
+    return (
+      <code
+        style={{
+          background: '#ececf5',
+          color: '#5543d1',
+          padding: '2px 5px',
+          borderRadius: '4px',
+          fontSize: '0.92em',
+        }}
+      >
+        {children}
+      </code>
+    )
+  }
+
+  return (
+    <div
+      style={{
+        margin: '12px 0',
+        border: '1px solid #e4e4ee',
+        borderRadius: '9px',
+        overflow: 'hidden',
+        background: '#202033',
+        maxWidth: '100%',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          padding: '7px 12px',
+          background: '#292940',
+          color: '#c7c7d8',
+          fontSize: '11px',
+        }}
+      >
+        <span>{className?.replace('language-', '') || 'Code'}</span>
+
+        <button
+          type="button"
+          onClick={copyCode}
+          style={{
+            border: '1px solid #55556d',
+            borderRadius: '5px',
+            padding: '4px 9px',
+            background: 'transparent',
+            color: '#fff',
+            cursor: 'pointer',
+            fontSize: '11px',
+          }}
+        >
+          {copied ? 'Copied!' : 'Copy'}
+        </button>
+      </div>
+
+      <pre
+        style={{
+          margin: 0,
+          padding: '14px',
+          overflowX: 'auto',
+          color: '#ededf5',
+          fontSize: '12px',
+          lineHeight: '1.6',
+        }}
+      >
+        <code className={className}>{children}</code>
+      </pre>
+    </div>
+  )
+}
 
 export default function ChatAssistant({
   onConversationUpdated,
@@ -687,7 +776,28 @@ export default function ChatAssistant({
                         minWidth: !isUser && isStreaming ? '45px' : undefined,
                       }}
                     >
-                      {message.content}
+                      {isUser ? (
+                        message.content
+                      ) : (
+                        <div className="pulse-markdown">
+                          <ReactMarkdown
+                            remarkPlugins={[remarkGfm]}
+                            components={{
+                              code: MarkdownCode,
+                              a: ({ ...props }) => (
+                                <a
+                                  {...props}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{ color: '#6d5ce8' }}
+                                />
+                              ),
+                            }}
+                          >
+                            {message.content}
+                          </ReactMarkdown>
+                        </div>
+                      )}
 
                       {isStreaming && (
                         <span
