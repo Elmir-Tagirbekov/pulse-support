@@ -358,11 +358,6 @@ export default function ChatAssistant({
         },
       ])
 
-      setSelectedDocument(null)
-
-      if (documentInputRef.current) {
-        documentInputRef.current.value = ''
-      }
 
       if (onConversationUpdated) {
         await onConversationUpdated()
