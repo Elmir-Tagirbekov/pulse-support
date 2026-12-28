@@ -49,6 +49,55 @@ async function apiRequest(endpoint, options = {}) {
 }
 
 
+
+
+// Analyze an uploaded PDF, TXT, or DOCX document.
+export async function analyzeDocument(file, question) {
+  const token = sessionStorage.getItem(TOKEN_KEY)
+
+  if (!token) {
+    throw new Error('You are not authenticated. Please sign in again.')
+  }
+
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('question', question)
+
+  let response
+
+  try {
+    response = await fetch(`${API_BASE_URL}/documents/analyze`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    })
+  } catch (error) {
+    throw new Error(
+      'Unable to connect to the server. Make sure the backend is running.',
+      { cause: error }
+    )
+  }
+
+  const data = await response.json().catch(() => ({}))
+
+  if (!response.ok) {
+    if (Array.isArray(data.detail)) {
+      const message = data.detail
+        .map((item) => item.msg)
+        .join('. ')
+
+      throw new Error(message || 'Document analysis failed.')
+    }
+
+    throw new Error(data.detail || 'Document analysis failed.')
+  }
+
+  return data
+}
+
+
 // Register a new user
 export async function registerUser(email, password) {
   const data = await apiRequest('/auth/register', {

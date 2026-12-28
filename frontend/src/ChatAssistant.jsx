@@ -5,6 +5,7 @@ import {
   getConversation,
   sendMessageStream,
   regenerateMessage,
+  analyzeDocument,
 } from './api.js'
 
 function MarkdownCode({ className, children }) {
@@ -107,6 +108,8 @@ export default function ChatAssistant({
   const [editingMessageId, setEditingMessageId] = useState(null)
   const [editInput, setEditInput] = useState('')
   const [streamingMessageId, setStreamingMessageId] = useState(null)
+  const [selectedDocument, setSelectedDocument] = useState(null)
+  const documentInputRef = useRef(null)
 
   const messagesContainerRef = useRef(null)
   const inputRef = useRef(null)
@@ -296,6 +299,111 @@ export default function ChatAssistant({
 
       inputRef.current?.focus({ preventScroll: true })
     }
+  }
+
+
+  async function handleDocumentAnalyze(event) {
+    event.preventDefault()
+
+    const question = input.trim()
+
+    if (!selectedDocument) {
+      setError('Please select a document first.')
+      return
+    }
+
+    if (!question) {
+      setError('Please enter a question about the document.')
+      inputRef.current?.focus()
+      return
+    }
+
+    if (activeRequestRef.current || loading) {
+      return
+    }
+
+    activeRequestRef.current = true
+    setLoading(true)
+    setError('')
+
+    const documentName = selectedDocument.name
+    const fileToAnalyze = selectedDocument
+
+    setMessages((previous) => [
+      ...previous,
+      {
+        id: `document-user-${Date.now()}`,
+        role: 'user',
+        content: `Document: ${documentName}\n\nQuestion: ${question}`,
+      },
+    ])
+
+    setInput('')
+
+    try {
+      const result = await analyzeDocument(fileToAnalyze, question)
+
+      const answer =
+        result.answer ||
+        result.analysis ||
+        result.summary ||
+        'The document was processed, but no answer was returned.'
+
+      setMessages((previous) => [
+        ...previous,
+        {
+          id: `document-assistant-${Date.now()}`,
+          role: 'assistant',
+          content: answer,
+        },
+      ])
+
+      setSelectedDocument(null)
+
+      if (documentInputRef.current) {
+        documentInputRef.current.value = ''
+      }
+
+      if (onConversationUpdated) {
+        await onConversationUpdated()
+      }
+    } catch (err) {
+      setError(err.message || 'Document analysis failed.')
+      setInput(question)
+    } finally {
+      activeRequestRef.current = false
+      setLoading(false)
+      inputRef.current?.focus({ preventScroll: true })
+    }
+  }
+
+  function handleDocumentSelection(event) {
+    const file = event.target.files?.[0]
+
+    if (!file) return
+
+    const allowedExtensions = ['.pdf', '.txt', '.docx']
+    const fileName = file.name.toLowerCase()
+    const isAllowed = allowedExtensions.some((extension) =>
+      fileName.endsWith(extension)
+    )
+
+    if (!isAllowed) {
+      setError('Only PDF, TXT, and DOCX files are supported.')
+      event.target.value = ''
+      setSelectedDocument(null)
+      return
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setError('The document must be 10 MB or smaller.')
+      event.target.value = ''
+      setSelectedDocument(null)
+      return
+    }
+
+    setError('')
+    setSelectedDocument(file)
   }
 
   function startEditing(message) {
@@ -897,6 +1005,34 @@ export default function ChatAssistant({
             alignItems: 'flex-end',
           }}
         >
+          <input
+            ref={documentInputRef}
+            type="file"
+            accept=".pdf,.txt,.docx"
+            onChange={handleDocumentSelection}
+            style={{ display: 'none' }}
+          />
+
+          <button
+            type="button"
+            onClick={() => documentInputRef.current?.click()}
+            disabled={loading || editingMessageId !== null}
+            title="Attach PDF, TXT, or DOCX document"
+            style={{
+              height: '48px',
+              padding: '0 14px',
+              border: '1px solid #e5e5ee',
+              borderRadius: '10px',
+              background: '#fff',
+              color: '#6d5ce8',
+              fontWeight: '600',
+              cursor: loading ? 'not-allowed' : 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            + Attach
+          </button>
+
           <textarea
             ref={inputRef}
             className="pulse-chat-input"
@@ -927,6 +1063,63 @@ export default function ChatAssistant({
               transition: 'border-color 0.2s, box-shadow 0.2s',
             }}
           />
+
+          {selectedDocument && (
+            <div
+              style={{
+                position: 'absolute',
+                marginTop: '-30px',
+                marginLeft: '4px',
+                fontSize: '11px',
+                color: '#6d5ce8',
+              }}
+            >
+              Selected: {selectedDocument.name}
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedDocument(null)
+                  if (documentInputRef.current) {
+                    documentInputRef.current.value = ''
+                  }
+                }}
+                disabled={loading}
+                style={{
+                  marginLeft: '8px',
+                  border: 'none',
+                  background: 'transparent',
+                  color: '#d45b6b',
+                  cursor: 'pointer',
+                }}
+              >
+                Remove
+              </button>
+            </div>
+          )}
+
+          {selectedDocument ? (
+            <button
+              type="button"
+              onClick={handleDocumentAnalyze}
+              disabled={loading || !input.trim()}
+              style={{
+                height: '48px',
+                padding: '0 18px',
+                border: 'none',
+                borderRadius: '10px',
+                background: '#6d5ce8',
+                color: '#fff',
+                fontWeight: '600',
+                cursor: loading || !input.trim()
+                  ? 'not-allowed'
+                  : 'pointer',
+                opacity: loading || !input.trim() ? 0.6 : 1,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {loading ? 'Analyzing...' : 'Analyze document'}
+            </button>
+          ) : null}
 
           {loading && streamingMessageId ? (
             <button
