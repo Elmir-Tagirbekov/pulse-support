@@ -398,7 +398,11 @@ def extract_headers(
             "to",
             "cc",
             "subject",
-            "date"
+            "date",
+            "auto-submitted",
+            "precedence",
+            "list-unsubscribe",
+            "x-auto-response-suppress"
         }:
 
             headers[name] = header.get("value", "")
@@ -467,6 +471,10 @@ def format_email_metadata(
         "cc": headers.get("cc"),
         "subject": headers.get("subject"),
         "date": headers.get("date"),
+        "auto_submitted": headers.get("auto-submitted"),
+        "precedence": headers.get("precedence"),
+        "list_unsubscribe": headers.get("list-unsubscribe"),
+        "x_auto_response_suppress": headers.get("x-auto-response-suppress"),
         "snippet": message.get("snippet", ""),
         "labels": message.get("labelIds", []),
         "internal_date": message.get("internalDate")

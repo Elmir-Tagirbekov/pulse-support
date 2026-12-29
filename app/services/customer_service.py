@@ -51,17 +51,49 @@ class CustomerService:
                         "To",
                         "Cc",
                         "Subject",
-                        "Date"
+                        "Date",
+                        "Auto-Submitted",
+                        "Precedence",
+                        "List-Unsubscribe",
+                        "X-Auto-Response-Suppress"
                     ]
                 )
                 .execute()
             )
 
-            messages.append(
-                format_email_metadata(message)
-            )
+            messages.append(format_email_metadata(message))
 
         return connection["google_email"], messages
+
+    @staticmethod
+    def _is_automated_message(message: dict) -> bool:
+        auto_submitted = (
+            message.get("auto_submitted") or ""
+        ).strip().lower()
+
+        precedence = (
+            message.get("precedence") or ""
+        ).strip().lower()
+
+        list_unsubscribe = (
+            message.get("list_unsubscribe") or ""
+        ).strip()
+
+        # Auto-Submitted: auto-generated / auto-replied
+        if auto_submitted and auto_submitted != "no":
+            return True
+
+        # Bulk, list and junk messages are not treated as customers.
+        if precedence in {"bulk", "list", "junk"}:
+            return True
+
+        # List-Unsubscribe is a strong newsletter/marketing signal.
+        if list_unsubscribe:
+            return True
+
+        # X-Auto-Response-Suppress alone is not sufficient:
+        # legitimate business emails may contain this header.
+        return False
 
     @staticmethod
     def _get_addresses(value: str | None) -> list[tuple[str, str]]:
@@ -129,12 +161,14 @@ class CustomerService:
     ) -> dict:
 
         own_email, messages = self._get_gmail_data(user_id)
-
         own_email = own_email.strip().lower()
 
         customers = {}
 
         for message in messages:
+
+            if self._is_automated_message(message):
+                continue
 
             sender = message.get("from", "")
             sender_email = self._normalize_email(sender)
@@ -143,16 +177,13 @@ class CustomerService:
                 continue
 
             if sender_email == own_email:
-
                 direction = "sent"
 
                 customer_addresses = self._get_external_recipients(
                     message,
                     own_email
                 )
-
             else:
-
                 direction = "received"
 
                 customer_addresses = [
@@ -241,6 +272,9 @@ class CustomerService:
 
         for message in messages:
 
+            if self._is_automated_message(message):
+                continue
+
             sender = message.get("from", "")
             sender_email = self._normalize_email(sender)
 
@@ -255,7 +289,6 @@ class CustomerService:
             }
 
             if sender_email == customer_email:
-
                 direction = "received"
 
                 customer_name = (
@@ -267,7 +300,6 @@ class CustomerService:
                 sender_email == own_email
                 and customer_email in recipient_emails
             ):
-
                 direction = "sent"
 
                 for name, email in recipients:
