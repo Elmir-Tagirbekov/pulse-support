@@ -1,6 +1,10 @@
 import logging
+import threading
+import time
 
 from email.utils import getaddresses
+
+from googleapiclient.errors import HttpError
 
 from app.services.gmail_service import gmail_service
 
@@ -8,65 +12,138 @@ from app.services.gmail_service import gmail_service
 logger = logging.getLogger(__name__)
 
 
+class GmailTemporarilyUnavailable(Exception):
+    """Gmail API is temporarily unavailable and no cached data exists."""
+
+
 class CustomerService:
 
     MAX_EMAILS = 100
+    CACHE_TTL = 300
+
+    def __init__(self):
+        self._cache = {}
+        self._cache_lock = threading.RLock()
 
     def _get_gmail_data(self, user_id: str):
+
         from app.api.gmail import (
             get_gmail_client,
             format_email_metadata
         )
 
-        connection = gmail_service.get_connection(user_id)
+        now = time.monotonic()
 
-        if connection is None:
-            raise ValueError("Gmail account is not connected.")
+        with self._cache_lock:
 
-        gmail_client = get_gmail_client(user_id)
+            cached = self._cache.get(user_id)
 
-        response = (
-            gmail_client.users()
-            .messages()
-            .list(
-                userId="me",
-                q="in:anywhere -in:spam -in:trash",
-                maxResults=self.MAX_EMAILS
-            )
-            .execute()
-        )
-
-        messages = []
-
-        for item in response.get("messages", []):
-            message = (
-                gmail_client.users()
-                .messages()
-                .get(
-                    userId="me",
-                    id=item["id"],
-                    format="metadata",
-                    metadataHeaders=[
-                        "From",
-                        "To",
-                        "Cc",
-                        "Subject",
-                        "Date",
-                        "Auto-Submitted",
-                        "Precedence",
-                        "List-Unsubscribe",
-                        "X-Auto-Response-Suppress"
-                    ]
+            if cached and now < cached["expires_at"]:
+                logger.debug(
+                    "event=customer_gmail_cache_hit user_id=%s",
+                    user_id
                 )
-                .execute()
-            )
 
-            messages.append(format_email_metadata(message))
+                return cached["own_email"], cached["messages"]
 
-        return connection["google_email"], messages
+            connection = gmail_service.get_connection(user_id)
+
+            if connection is None:
+                raise ValueError(
+                    "Gmail account is not connected."
+                )
+
+            try:
+
+                gmail_client = get_gmail_client(user_id)
+
+                response = (
+                    gmail_client.users()
+                    .messages()
+                    .list(
+                        userId="me",
+                        q="in:anywhere -in:spam -in:trash",
+                        maxResults=self.MAX_EMAILS
+                    )
+                    .execute()
+                )
+
+                messages = []
+
+                for item in response.get("messages", []):
+
+                    message = (
+                        gmail_client.users()
+                        .messages()
+                        .get(
+                            userId="me",
+                            id=item["id"],
+                            format="metadata",
+                            metadataHeaders=[
+                                "From",
+                                "To",
+                                "Cc",
+                                "Subject",
+                                "Date",
+                                "Auto-Submitted",
+                                "Precedence",
+                                "List-Unsubscribe",
+                                "X-Auto-Response-Suppress"
+                            ]
+                        )
+                        .execute()
+                    )
+
+                    messages.append(
+                        format_email_metadata(message)
+                    )
+
+                own_email = connection["google_email"]
+
+                self._cache[user_id] = {
+                    "own_email": own_email,
+                    "messages": messages,
+                    "expires_at": time.monotonic() + self.CACHE_TTL
+                }
+
+                logger.info(
+                    "event=customer_gmail_cache_refreshed "
+                    "user_id=%s messages=%s",
+                    user_id,
+                    len(messages)
+                )
+
+                return own_email, messages
+
+            except HttpError as error:
+
+                if cached:
+
+                    logger.warning(
+                        "event=customer_gmail_stale_cache_used "
+                        "user_id=%s status=%s",
+                        user_id,
+                        getattr(error.resp, "status", None)
+                    )
+
+                    return (
+                        cached["own_email"],
+                        cached["messages"]
+                    )
+
+                logger.exception(
+                    "event=customer_gmail_api_unavailable "
+                    "user_id=%s",
+                    user_id
+                )
+
+                raise GmailTemporarilyUnavailable(
+                    "Gmail is temporarily unavailable."
+                ) from error
 
     @staticmethod
     def _is_automated_message(message: dict) -> bool:
+
         auto_submitted = (
             message.get("auto_submitted") or ""
         ).strip().lower()
@@ -79,24 +156,22 @@ class CustomerService:
             message.get("list_unsubscribe") or ""
         ).strip()
 
-        # Auto-Submitted: auto-generated / auto-replied
         if auto_submitted and auto_submitted != "no":
             return True
 
-        # Bulk, list and junk messages are not treated as customers.
         if precedence in {"bulk", "list", "junk"}:
             return True
 
-        # List-Unsubscribe is a strong newsletter/marketing signal.
         if list_unsubscribe:
             return True
 
-        # X-Auto-Response-Suppress alone is not sufficient:
-        # legitimate business emails may contain this header.
         return False
 
     @staticmethod
-    def _get_addresses(value: str | None) -> list[tuple[str, str]]:
+    def _get_addresses(
+        value: str | None
+    ) -> list[tuple[str, str]]:
+
         if not value:
             return []
 
@@ -108,6 +183,7 @@ class CustomerService:
 
     @classmethod
     def _normalize_email(cls, value: str | None) -> str:
+
         addresses = cls._get_addresses(value)
 
         if not addresses:
@@ -117,6 +193,7 @@ class CustomerService:
 
     @classmethod
     def _get_display_name(cls, value: str | None) -> str | None:
+
         addresses = cls._get_addresses(value)
 
         if not addresses:
@@ -139,6 +216,7 @@ class CustomerService:
         recipients = {}
 
         for value in recipient_values:
+
             for name, email in cls._get_addresses(value):
 
                 if not email or email == own_email:
@@ -161,6 +239,7 @@ class CustomerService:
     ) -> dict:
 
         own_email, messages = self._get_gmail_data(user_id)
+
         own_email = own_email.strip().lower()
 
         customers = {}
@@ -177,17 +256,23 @@ class CustomerService:
                 continue
 
             if sender_email == own_email:
+
                 direction = "sent"
 
                 customer_addresses = self._get_external_recipients(
                     message,
                     own_email
                 )
+
             else:
+
                 direction = "received"
 
                 customer_addresses = [
-                    (self._get_display_name(sender), sender_email)
+                    (
+                        self._get_display_name(sender),
+                        sender_email
+                    )
                 ]
 
             for customer_name, customer_email in customer_addresses:
@@ -199,6 +284,7 @@ class CustomerService:
                     continue
 
                 if customer_email not in customers:
+
                     customers[customer_email] = {
                         "email": customer_email,
                         "name": customer_name,
@@ -206,7 +292,7 @@ class CustomerService:
                         "total_received": 0,
                         "total_sent": 0,
                         "latest_subject": message.get("subject"),
-                        "latest_snippet": message.get("snippet"),
+                        "latest_snippet": message.get("snippet")
                     }
 
                 customer = customers[customer_email]
@@ -225,6 +311,7 @@ class CustomerService:
                     not customer["last_contact_at"]
                     or message_date > customer["last_contact_at"]
                 ):
+
                     customer["last_contact_at"] = message_date
                     customer["latest_subject"] = message.get("subject")
                     customer["latest_snippet"] = message.get("snippet")
@@ -232,6 +319,7 @@ class CustomerService:
         result = list(customers.values())
 
         if search:
+
             search_value = search.strip().lower()
 
             result = [
@@ -289,6 +377,7 @@ class CustomerService:
             }
 
             if sender_email == customer_email:
+
                 direction = "received"
 
                 customer_name = (
@@ -300,9 +389,11 @@ class CustomerService:
                 sender_email == own_email
                 and customer_email in recipient_emails
             ):
+
                 direction = "sent"
 
                 for name, email in recipients:
+
                     if email == customer_email:
                         customer_name = customer_name or name or None
                         break
@@ -352,6 +443,15 @@ class CustomerService:
             "latest_snippet": latest["snippet"],
             "history": history
         }
+
+    def invalidate_cache(self, user_id: str | None = None):
+
+        with self._cache_lock:
+
+            if user_id is None:
+                self._cache.clear()
+            else:
+                self._cache.pop(user_id, None)
 
 
 customer_service = CustomerService()

@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import sqlite3
+import time
 
 from datetime import datetime, timezone
 from email.utils import parseaddr
@@ -25,13 +26,18 @@ logger = logging.getLogger(__name__)
 
 class GmailMonitorService:
 
-    POLL_INTERVAL = 60
-    HISTORY_PAGE_SIZE = 500
+    POLL_INTERVAL = 300
+    RATE_LIMIT_COOLDOWN = 300
+    HISTORY_PAGE_SIZE = 100
 
     def __init__(self):
+
         self.db_path = gmail_service.db_path
         self._task = None
         self._running = False
+
+        self._rate_limit_until = {}
+
         self._initialize_database()
 
     # DATABASE
@@ -40,7 +46,9 @@ class GmailMonitorService:
         return sqlite3.connect(self.db_path)
 
     def _initialize_database(self):
+
         with self._get_connection() as connection:
+
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS gmail_monitor_processed (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -67,7 +75,9 @@ class GmailMonitorService:
             """)
 
     def _is_processed(self, user_id, message_id):
+
         with self._get_connection() as connection:
+
             row = connection.execute(
                 """
                 SELECT id
@@ -81,7 +91,9 @@ class GmailMonitorService:
         return row is not None
 
     def _mark_processed(self, user_id, message_id, status):
+
         with self._get_connection() as connection:
+
             connection.execute(
                 """
                 INSERT OR IGNORE INTO gmail_monitor_processed (
@@ -101,7 +113,9 @@ class GmailMonitorService:
             )
 
     def _get_saved_history_id(self, user_id):
+
         with self._get_connection() as connection:
+
             row = connection.execute(
                 """
                 SELECT history_id
@@ -114,7 +128,9 @@ class GmailMonitorService:
         return row[0] if row else None
 
     def _save_history_id(self, user_id, history_id):
+
         with self._get_connection() as connection:
+
             connection.execute(
                 """
                 INSERT INTO gmail_monitor_state (
@@ -135,10 +151,64 @@ class GmailMonitorService:
                 )
             )
 
+    # RATE LIMIT HANDLING
+
+    @staticmethod
+    def _is_rate_limit_error(error: HttpError) -> bool:
+
+        if getattr(error.resp, "status", None) not in (403, 429):
+            return False
+
+        content = getattr(error, "content", b"")
+
+        if isinstance(content, bytes):
+            content = content.decode("utf-8", errors="ignore")
+
+        content = str(content).lower()
+
+        return any(
+            reason in content
+            for reason in (
+                "ratelimitexceeded",
+                "userratelimitexceeded",
+                "quotaexceeded",
+                "resource_exhausted"
+            )
+        )
+
+    def _activate_rate_limit_cooldown(self, user_id):
+
+        self._rate_limit_until[user_id] = (
+            time.monotonic() + self.RATE_LIMIT_COOLDOWN
+        )
+
+        logger.warning(
+            "event=gmail_monitor_rate_limit_cooldown "
+            "user_id=%s cooldown_seconds=%s",
+            user_id,
+            self.RATE_LIMIT_COOLDOWN
+        )
+
+    def _is_user_in_cooldown(self, user_id):
+
+        until = self._rate_limit_until.get(user_id)
+
+        if until is None:
+            return False
+
+        if time.monotonic() >= until:
+
+            self._rate_limit_until.pop(user_id, None)
+            return False
+
+        return True
+
     # CONNECTED USERS
 
     def _get_connected_user_ids(self):
+
         with self._get_connection() as connection:
+
             rows = connection.execute(
                 """
                 SELECT user_id
@@ -151,6 +221,7 @@ class GmailMonitorService:
     # GMAIL HISTORY
 
     def _get_current_history_id(self, gmail_client):
+
         profile = (
             gmail_client.users()
             .getProfile(userId="me")
@@ -171,11 +242,13 @@ class GmailMonitorService:
         gmail_client,
         start_history_id
     ):
+
         message_ids = set()
         page_token = None
         latest_history_id = None
 
         while True:
+
             params = {
                 "userId": "me",
                 "startHistoryId": start_history_id,
@@ -200,10 +273,12 @@ class GmailMonitorService:
             )
 
             for history_item in response.get("history", []):
+
                 for added in history_item.get(
                     "messagesAdded",
                     []
                 ):
+
                     message = added.get("message", {})
                     message_id = message.get("id")
 
@@ -225,6 +300,7 @@ class GmailMonitorService:
     # EMAIL PROCESSING
 
     def _process_email(self, user_id, gmail_client, message_id):
+
         from app.api.gmail import (
             extract_email_body,
             format_email_metadata
@@ -244,6 +320,7 @@ class GmailMonitorService:
         labels = message.get("labelIds", [])
 
         if "INBOX" not in labels or "SENT" in labels:
+
             self._mark_processed(
                 user_id,
                 message_id,
@@ -252,10 +329,12 @@ class GmailMonitorService:
             return
 
         email_data = format_email_metadata(message)
+
         sender = email_data.get("from") or ""
         sender_email = parseaddr(sender)[1].strip().lower()
 
         if not sender_email:
+
             self._mark_processed(
                 user_id,
                 message_id,
@@ -269,6 +348,7 @@ class GmailMonitorService:
         )
 
         if mode == "manual":
+
             self._mark_processed(
                 user_id,
                 message_id,
@@ -277,6 +357,7 @@ class GmailMonitorService:
             return
 
         if mode == "automatic":
+
             self._mark_processed(
                 user_id,
                 message_id,
@@ -285,6 +366,7 @@ class GmailMonitorService:
             return
 
         if mode != "approval":
+
             self._mark_processed(
                 user_id,
                 message_id,
@@ -302,6 +384,7 @@ class GmailMonitorService:
         )
 
         if not body.strip():
+
             self._mark_processed(
                 user_id,
                 message_id,
@@ -358,9 +441,20 @@ class GmailMonitorService:
     # USER MONITORING
 
     def _poll_user(self, user_id):
+
         from app.api.gmail import get_gmail_client
 
+        if self._is_user_in_cooldown(user_id):
+
+            logger.debug(
+                "event=gmail_monitor_user_skipped_cooldown "
+                "user_id=%s",
+                user_id
+            )
+            return
+
         try:
+
             gmail_client = get_gmail_client(user_id)
 
             current_history_id = (
@@ -372,6 +466,7 @@ class GmailMonitorService:
             )
 
             if saved_history_id is None:
+
                 self._save_history_id(
                     user_id,
                     current_history_id
@@ -385,6 +480,7 @@ class GmailMonitorService:
                 return
 
             try:
+
                 message_ids, latest_history_id = (
                     self._get_new_message_ids(
                         gmail_client,
@@ -393,7 +489,13 @@ class GmailMonitorService:
                 )
 
             except HttpError as error:
+
+                if self._is_rate_limit_error(error):
+                    self._activate_rate_limit_cooldown(user_id)
+                    return
+
                 if getattr(error.resp, "status", None) == 404:
+
                     self._save_history_id(
                         user_id,
                         current_history_id
@@ -411,10 +513,12 @@ class GmailMonitorService:
             processing_failed = False
 
             for message_id in message_ids:
+
                 if self._is_processed(user_id, message_id):
                     continue
 
                 try:
+
                     self._process_email(
                         user_id,
                         gmail_client,
@@ -422,6 +526,15 @@ class GmailMonitorService:
                     )
 
                 except HttpError as error:
+
+                    if self._is_rate_limit_error(error):
+
+                        self._activate_rate_limit_cooldown(
+                            user_id
+                        )
+
+                        return
+
                     status_code = getattr(
                         error.resp,
                         "status",
@@ -429,6 +542,7 @@ class GmailMonitorService:
                     )
 
                     if status_code == 404:
+
                         self._mark_processed(
                             user_id,
                             message_id,
@@ -453,6 +567,7 @@ class GmailMonitorService:
                     )
 
                 except EmailAnalyzerError:
+
                     processing_failed = True
 
                     logger.exception(
@@ -463,6 +578,7 @@ class GmailMonitorService:
                     )
 
                 except Exception:
+
                     processing_failed = True
 
                     logger.exception(
@@ -473,12 +589,26 @@ class GmailMonitorService:
                     )
 
             if not processing_failed:
+
                 self._save_history_id(
                     user_id,
                     latest_history_id
                 )
 
+        except HttpError as error:
+
+            if self._is_rate_limit_error(error):
+
+                self._activate_rate_limit_cooldown(user_id)
+                return
+
+            logger.exception(
+                "event=gmail_monitor_user_error user_id=%s",
+                user_id
+            )
+
         except Exception:
+
             logger.exception(
                 "event=gmail_monitor_user_error user_id=%s",
                 user_id
@@ -487,21 +617,26 @@ class GmailMonitorService:
     # POLLING
 
     def poll_all_users(self):
+
         user_ids = self._get_connected_user_ids()
 
         for user_id in user_ids:
             self._poll_user(user_id)
 
     async def _monitor_loop(self):
+
         logger.info("event=gmail_monitor_started")
 
         while self._running:
+
             try:
+
                 await asyncio.to_thread(
                     self.poll_all_users
                 )
 
             except Exception:
+
                 logger.exception(
                     "event=gmail_monitor_cycle_failed"
                 )
@@ -516,6 +651,7 @@ class GmailMonitorService:
     # START / STOP
 
     async def start(self):
+
         if self._running:
             return
 
@@ -530,9 +666,11 @@ class GmailMonitorService:
         )
 
     async def stop(self):
+
         self._running = False
 
         if self._task:
+
             self._task.cancel()
 
             try:
