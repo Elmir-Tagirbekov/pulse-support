@@ -14,6 +14,7 @@ from app.api.chat import router as chat_router
 from app.api.conversations import router as conversations_router
 from app.api.gmail import router as gmail_router
 from app.api.customers import router as customers_router
+from app.api.documents import router as documents_router
 
 from app.core.config import settings
 from app.core.limiter import limiter
@@ -91,6 +92,13 @@ tags_metadata = [
         "description": (
             "View Gmail customers, customer profiles, "
             "and email communication history."
+        )
+    },
+    {
+        "name": "Documents",
+        "description": (
+            "Upload PDF, TXT, and DOCX documents "
+            "and analyze their contents using AI."
         )
     },
     {
@@ -191,6 +199,7 @@ app.include_router(conversations_router)
 app.include_router(gmail_router)
 app.include_router(approval_queue_router)
 app.include_router(customers_router)
+app.include_router(documents_router)
 
 
 @app.get(
