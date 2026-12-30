@@ -586,53 +586,6 @@ class ConversationService:
             ).fetchone()
 
         return result[0]
-    
-    def get_conversations_count(
-        self,
-        user_id: str,
-        search: str | None = None
-    ) -> int:
-
-        search_pattern = self._build_search_pattern(search)
-
-        query = """
-            SELECT COUNT(*)
-            FROM conversations
-            WHERE user_id = ?
-        """
-
-        parameters = [user_id]
-
-        if search_pattern:
-
-            query += """
-                AND (
-                    id LIKE ? ESCAPE '!'
-                    OR title LIKE ? ESCAPE '!'
-                    OR EXISTS (
-                        SELECT 1
-                        FROM messages AS search_messages
-                        WHERE search_messages.conversation_id =
-                            conversations.id
-                        AND search_messages.content LIKE ? ESCAPE '!'
-                    )
-                )
-            """
-
-            parameters.extend([
-                search_pattern,
-                search_pattern,
-                search_pattern
-            ])
-
-        with self._get_connection() as connection:
-
-            result = connection.execute(
-                query,
-                parameters
-            ).fetchone()
-
-        return result[0]
 
     def get_dashboard_stats(
         self,

@@ -76,7 +76,9 @@ def get_conversations(
 
     return ConversationListResponse(
         conversations=conversations,
-        total=total
+        total=total,
+        limit=limit,
+        offset=offset
     )
 
 
