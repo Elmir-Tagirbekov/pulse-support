@@ -1757,40 +1757,67 @@ function App() {
                   <div className="card-heading">
                     <div>
                       <h3>AI performance</h3>
-                      <p>Performance analytics</p>
+                      <p>Conversation activity overview</p>
                     </div>
-
+                
                     <div className="ai-status">
-                      <span /> Active
+                      <span />
+                      Live data
                     </div>
                   </div>
-
+                
                   <div className="performance-score">
-                    <div className="score-circle">
+                    <div
+                      className="score-circle"
+                      style={{
+                        background: `conic-gradient(
+                          #7663e3 0% ${Math.min(
+                            100,
+                            Math.max(0, Number(dashboardStats?.ai_response_share) || 0)
+                          )}%,
+                          #efeff0 ${Math.min(
+                            100,
+                            Math.max(0, Number(dashboardStats?.ai_response_share) || 0)
+                          )}% 100%
+                        )`,
+                      }}
+                    >
                       <div>
-                        <strong>—</strong>
-                        <span>Not available</span>
+                        <strong>
+                          {statsLoading
+                            ? '...'
+                            : `${dashboardStats?.ai_response_share ?? 0}%`}
+                        </strong>
+                        <span>Response share</span>
                       </div>
                     </div>
                   </div>
-
+                
                   <div className="performance-metrics">
                     <div>
                       <span className="metric-dot purple-dot" />
-                      <span>AI resolved</span>
-                      <strong>—</strong>
+                      <span>AI responses</span>
+                      <strong>
+                        {statsLoading
+                          ? '...'
+                          : (dashboardStats?.total_ai_responses ?? 0).toLocaleString('en-US')}
+                      </strong>
                     </div>
-
+                
                     <div>
                       <span className="metric-dot blue-dot" />
-                      <span>Human assisted</span>
-                      <strong>—</strong>
+                      <span>User messages</span>
+                      <strong>
+                        {statsLoading
+                          ? '...'
+                          : (dashboardStats?.total_user_messages ?? 0).toLocaleString('en-US')}
+                      </strong>
                     </div>
                   </div>
-
+                
                   <div className="performance-footer">
                     <Icon name="check" size={16} />
-                    Resolution tracking is not available yet
+                    Based on stored conversation messages
                   </div>
                 </div>
               </section>
