@@ -1302,6 +1302,7 @@ function App() {
   const [selectedAnalyticsPeriod, setSelectedAnalyticsPeriod] = useState(7)
 
   const [search, setSearch] = useState('')
+  const [dateFilter, setDateFilter] = useState('all')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [currentPage, setCurrentPage] = useState(0)
 
@@ -1360,7 +1361,8 @@ function App() {
         const data = await getConversations(
           PAGE_SIZE,
           offset,
-          debouncedSearch
+          debouncedSearch,
+          dateFilter
         )
 
         if (isActive) {
@@ -1395,7 +1397,8 @@ function App() {
       const data = await getConversations(
         PAGE_SIZE,
         offset,
-        debouncedSearch
+        debouncedSearch,
+        dateFilter
       )
 
       setConversations(data.conversations || [])

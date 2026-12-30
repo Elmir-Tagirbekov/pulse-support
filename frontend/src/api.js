@@ -147,10 +147,12 @@ export async function getDashboardStats(period = 7) {
 
 
 // Get conversations with pagination and search
+// Get conversations with pagination, search, and date filtering
 export async function getConversations(
   limit = 20,
   offset = 0,
-  search = ''
+  search = '',
+  dateFilter = 'all'
 ) {
   const params = new URLSearchParams({
     limit: String(limit),
@@ -161,11 +163,14 @@ export async function getConversations(
     params.set('search', search.trim())
   }
 
+  if (dateFilter !== 'all') {
+    params.set('date_filter', dateFilter)
+  }
+
   return apiRequest(`/conversations?${params.toString()}`, {
     method: 'GET',
   })
 }
-
 
 // Get a conversation with all its messages
 export async function getConversation(conversationId) {

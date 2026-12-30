@@ -426,15 +426,44 @@ class ConversationService:
             "total_messages": len(messages)
         }
 
+    def _build_date_filter(self, date_filter: str) -> str | None:
+
+        now = datetime.now(timezone.utc)
+
+        if date_filter == "today":
+            start_date = now.date().isoformat()
+
+        elif date_filter == "7days":
+            start_date = (
+                now.date() - timedelta(days=6)
+            ).isoformat()
+
+        elif date_filter == "30days":
+            start_date = (
+                now.date() - timedelta(days=29)
+            ).isoformat()
+
+        elif date_filter == "all":
+            return None
+
+        else:
+            raise ValueError(
+                "Date filter must be all, today, 7days, or 30days."
+            )
+
+        return start_date
+
     def get_conversations(
         self,
         user_id: str,
         limit: int = 10,
         offset: int = 0,
-        search: str | None = None
+        search: str | None = None,
+        date_filter: str = "all"
     ) -> list[dict]:
 
         search_pattern = self._build_search_pattern(search)
+        start_date = self._build_date_filter(date_filter)
 
         query = """
             SELECT
@@ -451,8 +480,13 @@ class ConversationService:
 
         parameters = [user_id]
 
-        if search_pattern:
+        if start_date:
+            query += """
+                AND conversations.created_at >= ?
+            """
+            parameters.append(start_date)
 
+        if search_pattern:
             query += """
                 AND (
                     conversations.id LIKE ? ESCAPE '!'
@@ -484,7 +518,6 @@ class ConversationService:
         parameters.extend([limit, offset])
 
         with self._get_connection() as connection:
-
             rows = connection.execute(
                 query,
                 parameters
@@ -501,6 +534,59 @@ class ConversationService:
             for row in rows
         ]
 
+    def get_conversations_count(
+        self,
+        user_id: str,
+        search: str | None = None,
+        date_filter: str = "all"
+    ) -> int:
+
+        search_pattern = self._build_search_pattern(search)
+        start_date = self._build_date_filter(date_filter)
+
+        query = """
+            SELECT COUNT(*)
+            FROM conversations
+            WHERE user_id = ?
+        """
+
+        parameters = [user_id]
+
+        if start_date:
+            query += """
+                AND created_at >= ?
+            """
+            parameters.append(start_date)
+
+        if search_pattern:
+            query += """
+                AND (
+                    id LIKE ? ESCAPE '!'
+                    OR title LIKE ? ESCAPE '!'
+                    OR EXISTS (
+                        SELECT 1
+                        FROM messages AS search_messages
+                        WHERE search_messages.conversation_id =
+                            conversations.id
+                        AND search_messages.content LIKE ? ESCAPE '!'
+                    )
+                )
+            """
+
+            parameters.extend([
+                search_pattern,
+                search_pattern,
+                search_pattern
+            ])
+
+        with self._get_connection() as connection:
+            result = connection.execute(
+                query,
+                parameters
+            ).fetchone()
+
+        return result[0]
+    
     def get_conversations_count(
         self,
         user_id: str,

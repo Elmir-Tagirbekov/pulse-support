@@ -49,51 +49,34 @@ JWT authentication is required.
     }
 )
 def get_conversations(
-    limit: int = Query(
-        default=10,
-        ge=1,
-        le=100,
-        description="Maximum number of conversations to return (1–100)."
-    ),
-    offset: int = Query(
-        default=0,
-        ge=0,
-        description="Number of conversations to skip."
-    ),
-    search: str | None = Query(
-        default=None,
-        max_length=200,
-        description=(
-            "Search by conversation title, ID, or message content."
-        )
+    limit: int = Query(default=10, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    search: str | None = Query(default=None, max_length=200),
+    date_filter: Literal["all", "today", "7days", "30days"] = Query(
+        default="all"
     ),
     current_user: dict = Depends(get_current_user)
 ):
-
     user_id = current_user["id"]
-
     search = search.strip() if search else None
 
     conversations = conversation_service.get_conversations(
         user_id=user_id,
         limit=limit,
         offset=offset,
-        search=search
+        search=search,
+        date_filter=date_filter
     )
 
     total = conversation_service.get_conversations_count(
         user_id=user_id,
-        search=search
+        search=search,
+        date_filter=date_filter
     )
 
     return ConversationListResponse(
-        conversations=[
-            ConversationSummaryResponse(**conversation)
-            for conversation in conversations
-        ],
-        total=total,
-        limit=limit,
-        offset=offset
+        conversations=conversations,
+        total=total
     )
 
 
