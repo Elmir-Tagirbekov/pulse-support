@@ -767,6 +767,103 @@ export default function ChatAssistant({
               >
                 Ask a question and Pulse AI will help you find an answer.
               </p>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                  gap: '10px',
+                  marginTop: '24px',
+                  textAlign: 'left',
+                }}
+              >
+                {[
+                  {
+                    icon: '✉',
+                    title: 'Write a customer reply',
+                    description: 'Draft a professional response to a customer.',
+                    prompt: 'Help me write a professional and friendly reply to a customer who is unhappy with our service.',
+                  },
+                  {
+                    icon: '▤',
+                    title: 'Summarize a conversation',
+                    description: 'Extract the key points from a support conversation.',
+                    prompt: 'Help me summarize a customer support conversation and identify its main issues and next steps.',
+                  },
+                  {
+                    icon: '✦',
+                    title: 'Solve a support issue',
+                    description: 'Find a helpful solution to a customer problem.',
+                    prompt: 'Help me investigate a customer support issue and suggest a clear step-by-step solution.',
+                  },
+                  {
+                    icon: '↗',
+                    title: 'Create a follow-up',
+                    description: 'Prepare a polite customer follow-up message.',
+                    prompt: 'Write a polite and professional follow-up message asking a customer whether their issue has been resolved.',
+                  },
+                ].map((suggestion) => (
+                  <button
+                    key={suggestion.title}
+                    type="button"
+                    onClick={() => {
+                      setInput(suggestion.prompt)
+                      inputRef.current?.focus({ preventScroll: true })
+                    }}
+                    style={{
+                      padding: '13px',
+                      border: '1px solid #e9e8f3',
+                      borderRadius: '10px',
+                      background: '#fff',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      transition: 'border-color 0.2s, background 0.2s, transform 0.2s',
+                    }}
+                    onMouseEnter={(event) => {
+                      event.currentTarget.style.borderColor = '#8b7ce9'
+                      event.currentTarget.style.background = '#faf9ff'
+                      event.currentTarget.style.transform = 'translateY(-2px)'
+                    }}
+                    onMouseLeave={(event) => {
+                      event.currentTarget.style.borderColor = '#e9e8f3'
+                      event.currentTarget.style.background = '#fff'
+                      event.currentTarget.style.transform = 'translateY(0)'
+                    }}
+                  >
+                    <div
+                      style={{
+                        color: '#6d5ce8',
+                        fontSize: '17px',
+                        marginBottom: '7px',
+                      }}
+                    >
+                      {suggestion.icon}
+                    </div>
+
+                    <strong
+                      style={{
+                        display: 'block',
+                        color: '#292940',
+                        fontSize: '12px',
+                        marginBottom: '5px',
+                      }}
+                    >
+                      {suggestion.title}
+                    </strong>
+
+                    <span
+                      style={{
+                        display: 'block',
+                        color: '#85879a',
+                        fontSize: '11px',
+                        lineHeight: '1.5',
+                      }}
+                    >
+                      {suggestion.description}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
