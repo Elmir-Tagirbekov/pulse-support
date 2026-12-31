@@ -562,3 +562,89 @@
     margin-left: 0;
   }
 }
+
+/* ==========================================
+   APPROVAL QUEUE - INTERNAL SCROLLING
+========================================== */
+
+.approval-page {
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.approval-header {
+  flex-shrink: 0;
+}
+
+.approval-alert {
+  flex-shrink: 0;
+}
+
+.approval-layout {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  overflow: hidden;
+}
+
+.approval-list-panel,
+.approval-detail-panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.approval-list-header {
+  flex-shrink: 0;
+}
+
+.approval-items {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.approval-empty {
+  flex-shrink: 0;
+}
+
+.approval-detail {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.approval-detail-empty {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 1000px) {
+  .approval-layout {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .approval-list-panel {
+    min-height: 0;
+  }
+
+  .approval-items {
+    max-height: none;
+  }
+
+  .approval-detail-panel {
+    min-height: 0;
+  }
+}

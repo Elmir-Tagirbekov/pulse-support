@@ -73,14 +73,6 @@ function AuthGate() {
     }
   }
 
-  function handleLogout() {
-    logoutUser()
-    setUser(null)
-    setEmail('')
-    setPassword('')
-    setError('')
-  }
-
   if (isLoading) {
     return (
       <div className="auth-loading">
@@ -93,16 +85,6 @@ function AuthGate() {
   if (user) {
     return (
       <div className="authenticated-app">
-        <div className="auth-session-bar">
-          <span>
-            Signed in as <strong>{user.email}</strong>
-          </span>
-
-          <button onClick={handleLogout}>
-            Log out
-          </button>
-        </div>
-
         <App />
       </div>
     )

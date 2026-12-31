@@ -1062,3 +1062,166 @@ tbody tr:last-child td {
     font-size: 11px;
   }
 }
+
+
+/* ==========================================
+   FIXED APPLICATION LAYOUT
+========================================== */
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+body {
+  overflow: hidden;
+}
+
+.app-layout {
+  width: 100%;
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sidebar {
+  height: 100vh;
+  min-height: 0;
+  flex-shrink: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.main-content {
+  height: 100vh;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.topbar {
+  flex: 0 0 76px;
+}
+
+.dashboard-content {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* Pages that must fit inside the viewport */
+
+.dashboard-content.page-approval-queue,
+.dashboard-content.page-customers,
+.dashboard-content.page-ai-assistant,
+.dashboard-content.page-analytics {
+  overflow: hidden;
+}
+
+/* Keep the sidebar usable on smaller screens */
+
+@media (max-width: 760px) {
+  .sidebar {
+    height: 100vh;
+  }
+
+  .main-content {
+    height: 100vh;
+  }
+}
+
+/* AI ASSISTANT - INTERNAL SCROLLING */
+.dashboard-content.page-ai-assistant {
+  display: flex;
+  flex-direction: column;
+}
+
+.page-ai-assistant > section {
+  width: 100%;
+  max-width: none !important;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-ai-assistant > section > div:last-child {
+  flex: 1;
+  min-height: 0;
+}
+
+.page-ai-assistant [style*="min-height: 480px"] {
+  height: 100%;
+  min-height: 0 !important;
+  max-height: 100%;
+}
+
+.page-ai-assistant [style*="max-height: 600px"] {
+  flex: 1;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ANALYTICS - INTERNAL SCROLLING */
+.dashboard-content.page-analytics {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.page-analytics > * {
+  flex: 1;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+/* REMOVE TOP BAR */
+.topbar {
+  display: none !important;
+}
+
+/* HIDE SIDEBAR SCROLLBAR */
+.sidebar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.sidebar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+}
+
+/* USE FULL AVAILABLE HEIGHT */
+.main-content {
+  height: 100vh;
+}
+
+.dashboard-content {
+  height: 100%;
+}
+
+/* SIDEBAR - NO SCROLLING */
+.sidebar {
+  height: 100vh !important;
+  min-height: 100vh !important;
+  overflow: hidden !important;
+}
+
+.sidebar::-webkit-scrollbar {
+  display: none !important;
+}
