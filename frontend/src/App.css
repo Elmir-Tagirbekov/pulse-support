@@ -1495,3 +1495,215 @@ body {
 .page-analytics .activity-chart {
   min-height: 130px;
 }
+
+/* ==========================================
+   SIDEBAR — ACCOUNT PROFILE & HOVER
+========================================== */
+
+.workspace {
+  min-width: 0;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.workspace:hover {
+  transform: translateY(-1px);
+}
+
+.workspace-info,
+.profile-info {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.workspace-info strong,
+.profile-info strong {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-avatar,
+.profile-avatar {
+  flex-shrink: 0;
+}
+
+.nav-item {
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.nav-item:hover {
+  transform: translateX(2px);
+}
+
+.profile {
+  min-width: 0;
+}
+
+.profile > svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 760px) {
+  .workspace {
+    display: none;
+  }
+}
+
+/* ==========================================
+   PULSE SUPPORT — UNIFIED SIDEBAR
+========================================== */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  min-height: 100vh;
+  transition: width 0.25s ease;
+}
+
+.brand,
+.workspace,
+.nav-section,
+.profile {
+  flex-shrink: 0;
+}
+
+.workspace {
+  min-width: 0;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.workspace:hover {
+  transform: translateY(-1px);
+}
+
+.workspace-info,
+.profile-info {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.workspace-info strong,
+.profile-info strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-avatar,
+.profile-avatar {
+  flex-shrink: 0;
+}
+
+.nav-section {
+  width: 100%;
+}
+
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  transition:
+    transform 0.2s ease,
+    background 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.nav-item:hover {
+  transform: translateX(3px);
+}
+
+.nav-item:active {
+  transform: translateX(1px);
+}
+
+.nav-item svg {
+  flex-shrink: 0;
+}
+
+.nav-count,
+.ai-badge {
+  flex-shrink: 0;
+}
+
+.sidebar-divider {
+  flex-shrink: 0;
+}
+
+.profile {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-top: auto;
+}
+
+.profile > svg {
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.profile:hover > svg {
+  transform: translateX(2px);
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    min-height: 100vh;
+  }
+
+  .workspace {
+    display: none;
+  }
+
+  .profile-info {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar *,
+  .sidebar *::before,
+  .sidebar *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ==========================================
+   PULSE SUPPORT — GLOBAL SCROLLBAR
+========================================== */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #494365 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #494365;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 20px;
+  transition: background 0.2s ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #5a5675;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
