@@ -104,9 +104,10 @@ function CustomerProfile({ customer, onBack }) {
   const received = formatCount(customer.total_received)
   const sent = formatCount(customer.total_sent)
 
-  const history = Array.isArray(customer.history)
-    ? customer.history
-    : []
+  const history = useMemo(
+    () => Array.isArray(customer.history) ? customer.history : [],
+    [customer.history]
+  )
 
   const [filter, setFilter] = useState('all')
   const [historySearch, setHistorySearch] = useState('')

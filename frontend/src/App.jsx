@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import './App.css'
 
 import {
@@ -1302,7 +1302,7 @@ function App() {
   const [selectedAnalyticsPeriod, setSelectedAnalyticsPeriod] = useState(7)
 
   const [search, setSearch] = useState('')
-  const [dateFilter, setDateFilter] = useState('all')
+  const [dateFilter] = useState('all')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [currentPage, setCurrentPage] = useState(0)
 
@@ -1317,7 +1317,7 @@ function App() {
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
-  async function loadDashboardStats(periodDays = selectedAnalyticsPeriod) {
+  const loadDashboardStats = useCallback(async (periodDays = selectedAnalyticsPeriod) => {
     setStatsLoading(true)
     setStatsError('')
 
@@ -1329,7 +1329,7 @@ function App() {
     } finally {
       setStatsLoading(false)
     }
-  }
+  }, [selectedAnalyticsPeriod])
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -1337,7 +1337,7 @@ function App() {
     }, 0)
 
     return () => clearTimeout(timeout)
-  }, [])
+  }, [loadDashboardStats])
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -1385,7 +1385,7 @@ function App() {
     return () => {
       isActive = false
     }
-  }, [debouncedSearch, currentPage])
+  }, [debouncedSearch, currentPage, dateFilter])
 
   async function loadConversations() {
     setLoading(true)
