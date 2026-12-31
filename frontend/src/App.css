@@ -1225,3 +1225,273 @@ body {
 .sidebar::-webkit-scrollbar {
   display: none !important;
 }
+
+/* SIDEBAR - KEEP ADMIN PROFILE VISIBLE */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100vh !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box;
+}
+
+.sidebar-bottom {
+  margin-top: auto !important;
+  flex-shrink: 0 !important;
+  padding-bottom: 4px;
+}
+
+.profile {
+  flex-shrink: 0 !important;
+  min-height: 48px;
+}
+
+@media (max-height: 850px) {
+  .sidebar {
+    padding-top: 14px;
+    padding-bottom: 10px;
+  }
+
+  .brand {
+    margin-bottom: 16px;
+  }
+
+  .workspace {
+    margin-bottom: 16px;
+    padding-top: 9px;
+    padding-bottom: 9px;
+  }
+
+  .nav-section {
+    margin-bottom: 12px;
+  }
+
+  .nav-label {
+    margin-bottom: 5px;
+  }
+
+  .nav-item {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    min-height: 36px;
+  }
+
+  .sidebar-divider {
+    margin-top: 8px;
+    margin-bottom: 8px;
+  }
+}
+
+@media (max-height: 700px) {
+  .brand {
+    margin-bottom: 10px;
+  }
+
+  .workspace {
+    margin-bottom: 10px;
+  }
+
+  .nav-section {
+    margin-bottom: 7px;
+  }
+
+  .nav-item {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    min-height: 32px;
+  }
+
+  .nav-label {
+    font-size: 9px;
+  }
+}
+
+/* ==========================================
+   ANALYTICS PAGE — LAYOUT FIX
+========================================== */
+
+.dashboard-content.page-analytics {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  height: 100%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-bottom: 32px;
+  box-sizing: border-box;
+}
+
+/* Remove the incorrect independent scrolling
+   from every direct Analytics child. */
+.dashboard-content.page-analytics > * {
+  flex: 0 0 auto;
+  min-height: auto;
+  max-height: none;
+  overflow: visible;
+  overscroll-behavior: auto;
+}
+
+/* Analytics heading */
+.page-analytics > .welcome-section {
+  margin-bottom: 0;
+}
+
+/* Four metric cards */
+.page-analytics > .stats-grid {
+  width: 100%;
+  margin-bottom: 0;
+}
+
+/* Period selector */
+.page-analytics > div {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 0 !important;
+}
+
+/* Chart and AI performance */
+.page-analytics > .overview-grid {
+  width: 100%;
+  margin-bottom: 0;
+  align-items: stretch;
+}
+
+.page-analytics .chart-card,
+.page-analytics .performance-card {
+  min-width: 0;
+  height: auto;
+  box-sizing: border-box;
+}
+
+/* Explanation below analytics */
+.page-analytics > p {
+  margin: -4px 0 0 !important;
+  padding: 14px 17px;
+  background: #fffef9;
+  border: 1px solid #eeecdf;
+  border-radius: 10px;
+}
+
+/* Better chart proportions */
+.page-analytics .chart {
+  height: 220px;
+}
+
+/* Responsive layout */
+@media (max-width: 1100px) {
+  .page-analytics > .overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .dashboard-content.page-analytics {
+    gap: 16px;
+  }
+
+  .page-analytics > .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .page-analytics > .overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-analytics .chart-card,
+  .page-analytics .performance-card {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .page-analytics > .stats-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+
+  .page-analytics .chart {
+    height: 180px;
+  }
+}
+
+/* ANALYTICS - FINAL SPACING ADJUSTMENT */
+.dashboard-content.page-analytics {
+  gap: 14px;
+  padding-bottom: 8px;
+}
+
+.page-analytics .welcome-section {
+  margin-bottom: 0;
+}
+
+.page-analytics .stats-grid {
+  margin-bottom: 0;
+}
+
+.page-analytics .overview-grid {
+  margin-bottom: 0;
+}
+
+.page-analytics .activity-chart {
+  min-height: 190px;
+}
+
+.page-analytics .chart-container {
+  height: 190px;
+}
+
+.dashboard-content.page-analytics {
+  gap: 8px;
+  padding-top: 16px;
+  padding-bottom: 0;
+}
+
+.page-analytics .welcome-section {
+  padding-bottom: 8px;
+}
+
+.page-analytics .stats-grid {
+  gap: 12px;
+}
+
+.page-analytics .overview-grid {
+  gap: 12px;
+}
+
+.page-analytics .chart-container {
+  height: 160px;
+}
+
+.page-analytics .activity-chart {
+  min-height: 160px;
+}
+
+.dashboard-content.page-analytics {
+  gap: 4px;
+  padding-top: 10px;
+}
+
+.page-analytics .welcome-section {
+  padding-top: 0;
+  padding-bottom: 4px;
+}
+
+.page-analytics .stats-grid {
+  gap: 8px;
+}
+
+.page-analytics .overview-grid {
+  gap: 8px;
+}
+
+.page-analytics .chart-container {
+  height: 130px;
+}
+
+.page-analytics .activity-chart {
+  min-height: 130px;
+}
