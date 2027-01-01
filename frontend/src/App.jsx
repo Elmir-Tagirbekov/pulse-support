@@ -1073,7 +1073,7 @@ function AnalyticsPage({
   selectedPeriod,
   onPeriodChange,
 }) {
-  const formatNumber = (value) => {
+    const formatNumber = (value) => {
     if (typeof value !== 'number') {
       return value ?? 0
     }
@@ -1082,6 +1082,12 @@ function AnalyticsPage({
       maximumFractionDigits: 2,
     })
   }
+
+  const responseShare = Math.min(
+    100,
+    Math.max(0, Number(dashboardStats?.ai_response_share) || 0)
+  )
+
 
   const metrics = [
     {
@@ -1233,7 +1239,15 @@ function AnalyticsPage({
           </div>
 
           <div className="performance-score">
-            <div className="score-circle">
+                        <div
+              className="score-circle"
+              style={{
+                background: `conic-gradient(
+                  #7663e3 0% ${responseShare}%,
+                  #efeff0 ${responseShare}% 100%
+                )`,
+              }}
+            >
               <div>
                 <strong>
                   {statsLoading
