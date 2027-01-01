@@ -1247,7 +1247,7 @@ function AnalyticsPage({
               className="score-circle"
               style={{
                 background: `conic-gradient(
-                  #7663e3 0% ${responseShare}%,
+                  var(--accent-color) 0% ${responseShare}%,
                   #efeff0 ${responseShare}% 100%
                 )`,
               }}
@@ -1310,6 +1310,17 @@ function AnalyticsPage({
 
 function App({ user }) {
   const [activePage, setActivePage] = useState('dashboard')
+
+  useEffect(() => {
+    const savedAccentColor =
+      localStorage.getItem('pulse_accent_color') || '#6366f1'
+
+    document.documentElement.style.setProperty(
+      '--accent-color',
+      savedAccentColor,
+    )
+  }, [])
+
 
   const [conversations, setConversations] = useState([])
   const [total, setTotal] = useState(0)

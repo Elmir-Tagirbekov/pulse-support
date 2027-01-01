@@ -1707,3 +1707,130 @@ body {
 *::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* ========================================
+   GLOBAL ACCENT COLOR
+======================================== */
+
+:root {
+  --accent-soft: color-mix(
+    in srgb,
+    var(--accent-color) 12%,
+    white
+  );
+
+  --accent-border: color-mix(
+    in srgb,
+    var(--accent-color) 35%,
+    white
+  );
+
+  --accent-hover: color-mix(
+    in srgb,
+    var(--accent-color) 82%,
+    black
+  );
+}
+
+/* Sidebar */
+
+.sidebar .nav-item.active {
+  background: var(--accent-soft);
+  color: var(--accent-color);
+}
+
+.brand-icon {
+  background: linear-gradient(
+    135deg,
+    var(--accent-color),
+    var(--accent-hover)
+  );
+}
+
+.workspace-avatar,
+.profile-avatar {
+  background: var(--accent-soft);
+  color: var(--accent-color);
+}
+
+.ai-badge {
+  background: var(--accent-soft);
+  color: var(--accent-color);
+}
+
+/* Main buttons */
+
+.new-conversation {
+  background: linear-gradient(
+    135deg,
+    var(--accent-color),
+    var(--accent-hover)
+  );
+}
+
+/* Analytics */
+
+.chart-bar {
+  background: linear-gradient(
+    180deg,
+    var(--accent-color),
+    var(--accent-hover)
+  );
+}
+
+.purple-dot {
+  background: var(--accent-color);
+}
+
+/* Settings navigation */
+
+.settings-nav-item.active {
+  color: var(--accent-color);
+  background: var(--accent-soft);
+}
+
+.settings-color-button.selected {
+  outline-color: var(--accent-color);
+}
+
+
+/* Global active navigation colors */
+
+.sidebar .nav-item.active,
+.settings-nav-item.active {
+  background: color-mix(
+    in srgb,
+    var(--accent-color) 22%,
+    #171827
+  ) !important;
+
+  color: var(--accent-color) !important;
+}
+
+.sidebar .nav-item.active:hover,
+.settings-nav-item.active:hover {
+  background: color-mix(
+    in srgb,
+    var(--accent-color) 30%,
+    #171827
+  ) !important;
+}
+
+/* Only selected sidebar accent elements */
+
+.brand-light {
+  color: var(--accent-color) !important;
+}
+
+.profile-avatar {
+  background: var(--accent-color) !important;
+  color:#151527
+}
+
+.ai-badge {
+  background: color-mix(
+    in srgb,
+    var(--accent-color) 25%,
+    #151527
+  ) !important;
+}
