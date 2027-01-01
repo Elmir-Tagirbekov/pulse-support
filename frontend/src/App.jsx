@@ -8,11 +8,12 @@ import {
   renameConversation,
   getDashboardStats,
 } from './api.js'
-
+ 
 import ChatAssistant from './ChatAssistant.jsx'
 import GmailInbox from './components/gmail/GmailInbox.jsx'
 import ApprovalQueue from './components/ApprovalQueue.jsx'
 import Customers from './components/Customers.jsx'
+import Settings from './components/settings/Settings.jsx'
 
 const PAGE_SIZE = 20
 
@@ -235,13 +236,16 @@ function Sidebar({ total, activePage, onNavigate, user }) {
 
       <div className="sidebar-bottom">
         <a
-          href="#settings"
-          className="nav-item"
-          onClick={(event) => event.preventDefault()}
-        >
-          <Icon name="settings" />
-          <span>Settings</span>
-        </a>
+  href="#settings"
+  className={`nav-item ${activePage === 'settings' ? 'active' : ''}`}
+  onClick={(event) => {
+    event.preventDefault()
+    onNavigate('settings')
+  }}
+>
+  <Icon name="settings" />
+  <span>Settings</span>
+</a>
 
         <div className="sidebar-divider" />
 
@@ -1649,6 +1653,10 @@ function App({ user }) {
                 loadDashboardStats(period)
               }}
             />
+          
+          ) : activePage === 'settings' ? (
+
+          <Settings user={user} />
 
           ) : activePage === 'ai-assistant' ? (
 
