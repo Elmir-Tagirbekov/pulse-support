@@ -85,7 +85,7 @@ function AuthGate() {
   if (user) {
     return (
       <div className="authenticated-app">
-        <App />
+        <App user={user} />
       </div>
     )
   }
@@ -93,10 +93,8 @@ function AuthGate() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-
         <div className="auth-brand">
           <div className="auth-brand-icon">✦</div>
-
           <span>
             pulse<span>support</span>
           </span>
@@ -106,7 +104,6 @@ function AuthGate() {
           <h1>
             {isRegister ? 'Create your account' : 'Welcome back'}
           </h1>
-
           <p>
             {isRegister
               ? 'Get started with Pulse Support today.'
@@ -115,10 +112,8 @@ function AuthGate() {
         </div>
 
         <form onSubmit={handleSubmit}>
-
           <div className="auth-field">
             <label htmlFor="email">Email address</label>
-
             <input
               id="email"
               type="email"
@@ -132,7 +127,6 @@ function AuthGate() {
 
           <div className="auth-field">
             <label htmlFor="password">Password</label>
-
             <input
               id="password"
               type="password"
@@ -169,7 +163,6 @@ function AuthGate() {
                 ? 'Create account'
                 : 'Sign in'}
           </button>
-
         </form>
 
         <div className="auth-switch">
@@ -188,7 +181,6 @@ function AuthGate() {
             {isRegister ? 'Sign in' : 'Create account'}
           </button>
         </div>
-
       </div>
 
       <div className="auth-footer">

@@ -113,7 +113,9 @@ function Icon({ name, size = 20 }) {
   )
 }
 
-function Sidebar({ total, activePage, onNavigate }) {
+function Sidebar({ total, activePage, onNavigate, user }) {
+  const email = user?.email || 'Account'
+  const initials = email.split('@')[0].slice(0, 2).toUpperCase()
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -127,15 +129,15 @@ function Sidebar({ total, activePage, onNavigate }) {
       </div>
 
       <div className="workspace">
-        <div className="workspace-avatar">P</div>
+  <div className="workspace-avatar">{initials}</div>
 
-        <div className="workspace-info">
-          <strong>Pulse Workspace</strong>
-          <span>Free plan</span>
-        </div>
+  <div className="workspace-info">
+    <strong title={email}>{email}</strong>
+    <span>Personal account</span>
+  </div>
 
-        <span className="workspace-arrow">⌄</span>
-      </div>
+  <span className="workspace-arrow">⌄</span>
+</div>
 
       <div className="nav-section">
         <span className="nav-label">WORKSPACE</span>
@@ -244,15 +246,15 @@ function Sidebar({ total, activePage, onNavigate }) {
         <div className="sidebar-divider" />
 
         <div className="profile">
-          <div className="profile-avatar">E</div>
+  <div className="profile-avatar">{initials}</div>
 
-          <div className="profile-info">
-            <strong>Workspace Admin</strong>
-            <span>Administrator</span>
-          </div>
+  <div className="profile-info">
+    <strong title={email}>{email}</strong>
+    <span>Signed in</span>
+  </div>
 
-          <Icon name="more" size={18} />
-        </div>
+  <Icon name="more" size={18} />
+</div>
       </div>
     </aside>
   )
@@ -1288,7 +1290,7 @@ function AnalyticsPage({
   )
 }
 
-function App() {
+function App({ user }) {
   const [activePage, setActivePage] = useState('dashboard')
 
   const [conversations, setConversations] = useState([])
@@ -1564,9 +1566,10 @@ function App() {
   return (
     <div className="app-layout">
       <Sidebar
-        total={dashboardStats?.total_conversations ?? total}
-        activePage={activePage}
-        onNavigate={(page) => {
+  total={dashboardStats?.total_conversations ?? total}
+  activePage={activePage}
+  user={user}
+  onNavigate={(page) => {
           if (page === 'ai-assistant' && assistantConversationId === null) {
             setAssistantConversationId(null)
           }
@@ -1609,7 +1612,7 @@ function App() {
           </div>
         </header>
 
-        <div className="dashboard-content" id="dashboard">
+        <div className={`dashboard-content page-${activePage}`} id="dashboard">
 
           {activePage === 'approval-queue' ? (
             <ApprovalQueue />
@@ -1642,7 +1645,8 @@ function App() {
               onConversationUpdated={loadConversations}
             />
 
-          ) : selectedConversation || conversationLoading || conversationError ? (
+          ) : activePage === 'conversations' &&
+            (selectedConversation || conversationLoading || conversationError) ? (
 
             <ConversationDetails
               conversation={selectedConversation}
@@ -1659,6 +1663,79 @@ function App() {
               }}
             />
 
+                    ) : activePage === 'conversations' ? (
+            <>
+              <section className="welcome-section">
+                <div>
+                  <div className="welcome-date">WORKSPACE</div>
+                  <h1>
+                    Conversations <span>✦</span>
+                  </h1>
+                  <p>
+                    Browse and manage all customer conversations.
+                  </p>
+                </div>
+
+                <button
+                  className="new-conversation"
+                  onClick={loadConversations}
+                >
+                  <span>↻</span> Refresh data
+                </button>
+              </section>
+
+              {deletionError && (
+                <div
+                  role="alert"
+                  style={{
+                    marginBottom: '16px',
+                    padding: '12px 16px',
+                    borderRadius: '8px',
+                    background: '#fff5f5',
+                    color: '#c34f5d',
+                    fontSize: '13px',
+                  }}
+                >
+                  {deletionError}
+                  <button
+                    onClick={() => setDeletionError('')}
+                    style={{
+                      marginLeft: '12px',
+                      border: 'none',
+                      background: 'transparent',
+                      color: 'inherit',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+
+              <section className="recent-section">
+                <RecentConversations
+                  conversations={conversations}
+                  loading={loading}
+                  error={error}
+                  onRetry={loadConversations}
+                  onSelect={openConversation}
+                  onDelete={handleDeleteConversation}
+                  onRename={handleRenameConversation}
+                  deletingConversationId={deletingConversationId}
+                  search={search}
+                  onSearchChange={setSearch}
+                  total={total}
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  onPageChange={changePage}
+                />
+              </section>
+
+              <footer className="dashboard-footer">
+                <span>© 2026 Pulse Support</span>
+                <span>Built for better customer experiences.</span>
+              </footer>
+            </>
           ) : (
 
             <>
@@ -1762,13 +1839,13 @@ function App() {
                       <h3>AI performance</h3>
                       <p>Conversation activity overview</p>
                     </div>
-                
+
                     <div className="ai-status">
                       <span />
                       Live data
                     </div>
                   </div>
-                
+
                   <div className="performance-score">
                     <div
                       className="score-circle"
@@ -1795,7 +1872,7 @@ function App() {
                       </div>
                     </div>
                   </div>
-                
+
                   <div className="performance-metrics">
                     <div>
                       <span className="metric-dot purple-dot" />
@@ -1806,7 +1883,7 @@ function App() {
                           : (dashboardStats?.total_ai_responses ?? 0).toLocaleString('en-US')}
                       </strong>
                     </div>
-                
+
                     <div>
                       <span className="metric-dot blue-dot" />
                       <span>User messages</span>
@@ -1817,7 +1894,7 @@ function App() {
                       </strong>
                     </div>
                   </div>
-                
+
                   <div className="performance-footer">
                     <Icon name="check" size={16} />
                     Based on stored conversation messages

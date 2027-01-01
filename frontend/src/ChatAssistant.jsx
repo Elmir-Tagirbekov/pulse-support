@@ -518,6 +518,65 @@ export default function ChatAssistant({
             animation: pulseMessageAppear 0.25s ease-out;
           }
 
+          .pulse-markdown > :first-child {
+            margin-top: 0;
+          }
+
+          .pulse-markdown > :last-child {
+            margin-bottom: 0;
+          }
+
+          .pulse-markdown p {
+            margin: 0 0 10px;
+          }
+
+          .pulse-markdown ul,
+          .pulse-markdown ol {
+            padding-left: 22px;
+            margin: 8px 0 12px;
+          }
+
+          .pulse-markdown li {
+            margin: 4px 0;
+          }
+
+          .pulse-markdown h1,
+          .pulse-markdown h2,
+          .pulse-markdown h3,
+          .pulse-markdown h4 {
+            color: #292940;
+            line-height: 1.35;
+            margin: 16px 0 8px;
+          }
+
+          .pulse-markdown table {
+            border-collapse: collapse;
+            display: block;
+            max-width: 100%;
+            overflow-x: auto;
+            margin: 12px 0;
+            font-size: 12px;
+          }
+
+          .pulse-markdown th,
+          .pulse-markdown td {
+            border: 1px solid #e3e4ee;
+            padding: 8px 10px;
+            text-align: left;
+          }
+
+          .pulse-markdown th {
+            background: #f0efff;
+            color: #5543d1;
+          }
+
+          .pulse-markdown blockquote {
+            border-left: 3px solid #8b7ce9;
+            margin: 12px 0;
+            padding: 4px 0 4px 12px;
+            color: #66677a;
+          }
+
           .pulse-typing-dot {
             width: 6px;
             height: 6px;
@@ -878,7 +937,7 @@ export default function ChatAssistant({
                 className="pulse-message"
                 style={{
                   alignSelf: isUser ? 'flex-end' : 'flex-start',
-                  maxWidth: '80%',
+                  maxWidth: isUser ? '78%' : '88%',
                   width: isEditing ? '100%' : 'auto',
                   display: 'flex',
                   flexDirection: 'column',
@@ -888,8 +947,10 @@ export default function ChatAssistant({
                 <span
                   style={{
                     fontSize: '11px',
-                    color: '#85879a',
-                    marginBottom: '6px',
+                    fontWeight: '600',
+                    letterSpacing: '0.2px',
+                    color: isUser ? '#8b7ce9' : '#85879a',
+                    marginBottom: '7px',
                   }}
                 >
                   {isUser ? 'You' : 'Pulse AI'}
@@ -965,9 +1026,19 @@ export default function ChatAssistant({
                   <>
                     <div
                       style={{
-                        padding: '13px 16px',
-                        borderRadius: '12px',
-                        background: isUser ? '#6d5ce8' : '#f7f8fc',
+                        padding: isUser ? '13px 17px' : '16px 18px',
+                        borderRadius: isUser
+                          ? '16px 16px 4px 16px'
+                          : '16px 16px 16px 4px',
+                        background: isUser
+                          ? 'linear-gradient(135deg, #7565eb 0%, #6250d8 100%)'
+                          : '#ffffff',
+                        border: isUser
+                          ? '1px solid rgba(109, 92, 232, 0.15)'
+                          : '1px solid #e9eaf2',
+                        boxShadow: isUser
+                          ? '0 4px 14px rgba(109, 92, 232, 0.14)'
+                          : '0 3px 12px rgba(38, 39, 64, 0.045)',
                         color: isUser ? '#fff' : '#45465c',
                         fontSize: '13px',
                         lineHeight: '1.7',
@@ -1055,9 +1126,11 @@ export default function ChatAssistant({
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  padding: '16px',
-                  background: '#f7f8fc',
-                  borderRadius: '12px',
+                  padding: '16px 18px',
+                  background: '#ffffff',
+                  border: '1px solid #e9eaf2',
+                  boxShadow: '0 3px 12px rgba(38, 39, 64, 0.045)',
+                  borderRadius: '16px 16px 16px 4px',
                 }}
               >
                 <span className="pulse-typing-dot" />

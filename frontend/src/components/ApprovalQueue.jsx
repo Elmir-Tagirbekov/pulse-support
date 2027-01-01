@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from 'react'
 
 import {
@@ -315,14 +316,37 @@ function ApprovalQueue() {
               Loading queue...
             </div>
           ) : items.length === 0 ? (
-            <div className="approval-empty">
-              <div className="approval-empty-icon">✓</div>
+            <div className="approval-empty approval-empty-state">
+              <div className="approval-empty-icon" aria-hidden="true">
+                {statusFilter === 'pending' ? '✓' : '✉'}
+              </div>
 
-              <h3>No queue items</h3>
+              <span className="approval-empty-eyebrow">
+                {statusFilter === 'pending' ? 'INBOX ZERO' : 'QUEUE STATUS'}
+              </span>
+
+              <h3>
+                {statusFilter === 'pending'
+                  ? 'All caught up!'
+                  : `No ${statusFilter || 'queue'} emails`}
+              </h3>
 
               <p>
-                There are no emails with this status.
+                {statusFilter === 'pending'
+                  ? 'New AI-generated drafts will appear here when they are ready for your review.'
+                  : 'There are no emails in this status right now. Check your Inbox for the latest messages.'}
               </p>
+
+              <button
+                type="button"
+                className="approval-empty-action"
+                onClick={() => {
+                  document.querySelector('.sidebar a[href="#inbox"]')?.click()
+                }}
+              >
+                Open Inbox
+                <span aria-hidden="true">→</span>
+              </button>
             </div>
           ) : (
             <div className="approval-items">
