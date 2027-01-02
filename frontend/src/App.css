@@ -1834,3 +1834,468 @@ body {
     #151527
   ) !important;
 }
+
+/* ==========================================
+   DASHBOARD REDESIGN — JANUARY 2027
+========================================== */
+
+.dashboard-content {
+  max-width: 1680px;
+  padding: 30px 38px 28px;
+}
+
+.welcome-section {
+  margin-bottom: 25px;
+  align-items: center;
+}
+
+.welcome-date {
+  color: #9695aa;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 1.35px;
+  margin-bottom: 11px;
+}
+
+.welcome-section h1 {
+  font-size: 29px;
+  font-weight: 750;
+  letter-spacing: -1.15px;
+  margin-bottom: 8px;
+}
+
+.welcome-section h1 span {
+  color: var(--accent-color);
+  font-size: 21px;
+}
+
+.welcome-section p {
+  color: #89899e;
+  font-size: 12px;
+  margin: 0;
+}
+
+.welcome-section .new-conversation {
+  height: 42px;
+  padding: 0 17px;
+  border-radius: 10px;
+  font-size: 11px;
+  box-shadow: 0 5px 15px color-mix(
+    in srgb,
+    var(--accent-color) 20%,
+    transparent
+  );
+}
+
+/* Statistics */
+
+.stats-grid {
+  gap: 16px;
+  margin-bottom: 19px;
+}
+
+.stat-card {
+  position: relative;
+  overflow: hidden;
+  padding: 20px 21px;
+  border-radius: 14px;
+  border-color: #eeecdf;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.stat-card::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 18px;
+  bottom: 18px;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent-color);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent-border);
+  box-shadow: 0 10px 25px rgba(49, 43, 20, 0.065);
+}
+
+.stat-card:hover::after {
+  opacity: 1;
+}
+
+.stat-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #85859b;
+}
+
+.stat-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+}
+
+.stat-value {
+  margin: 17px 0 11px;
+  font-size: 30px;
+  font-weight: 750;
+  letter-spacing: -1.1px;
+  line-height: 1.1;
+  color: #25253d;
+}
+
+.stat-footer {
+  gap: 7px;
+  font-size: 10px;
+}
+
+.stat-change {
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: #edf8f2;
+  color: #29996b;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.stat-note {
+  color: #9999aa;
+}
+
+/* Overview */
+
+.overview-grid {
+  grid-template-columns: minmax(0, 1.75fr) minmax(280px, 0.95fr);
+  gap: 17px;
+  margin-bottom: 19px;
+}
+
+.chart-card,
+.performance-card,
+.conversations-card {
+  border-radius: 14px;
+  border-color: #eeecdf;
+  box-shadow: 0 3px 14px rgba(49, 43, 20, 0.025);
+}
+
+.chart-card,
+.performance-card {
+  padding: 22px;
+}
+
+.card-heading h3 {
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: -0.25px;
+}
+
+.card-heading p {
+  font-size: 10px;
+  color: #9999aa;
+}
+
+/* Activity chart */
+
+.chart-summary {
+  margin-top: 23px;
+  gap: 11px;
+}
+
+.chart-summary strong {
+  font-size: 27px;
+  font-weight: 750;
+  letter-spacing: -0.8px;
+}
+
+.chart-comparison {
+  font-size: 10px;
+  color: #9999aa;
+}
+
+.chart {
+  height: 205px;
+  margin-top: 17px;
+}
+
+.chart-grid div {
+  border-color: #eeedf2;
+}
+
+.chart-bars {
+  gap: 8px;
+}
+
+.chart-bar {
+  max-width: 22px;
+  min-width: 4px;
+  border-radius: 6px 6px 2px 2px;
+  opacity: 0.85;
+  transition:
+    opacity 0.2s ease,
+    filter 0.2s ease,
+    transform 0.2s ease;
+}
+
+.chart-bar:hover {
+  opacity: 1;
+  filter: brightness(1.1);
+  transform: scaleX(1.08);
+}
+
+.chart-x-axis {
+  font-size: 9px;
+  color: #9999aa;
+}
+
+/* AI Performance */
+
+.performance-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.ai-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid #dff1e7;
+  border-radius: 20px;
+  background: #f0faf4;
+  color: #29996b;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ai-status span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #36b77b;
+  box-shadow: 0 0 0 3px rgba(54, 183, 123, 0.12);
+}
+
+.performance-score {
+  padding: 25px 0 22px;
+}
+
+.score-circle {
+  width: 142px;
+  height: 142px;
+  padding: 9px;
+  border-radius: 50%;
+  margin: 0 auto;
+}
+
+.score-circle > div {
+  border-radius: 50%;
+  background: #fffef9;
+}
+
+.score-circle strong {
+  font-size: 27px;
+  font-weight: 750;
+  letter-spacing: -1px;
+}
+
+.score-circle span {
+  font-size: 9px;
+  color: #9696a9;
+}
+
+.performance-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: auto;
+}
+
+.performance-metrics > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 0;
+  border-top: 1px solid #f0eff2;
+  font-size: 10px;
+  color: #85859a;
+}
+
+.performance-metrics strong {
+  margin-left: auto;
+  color: #292940;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.metric-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.performance-footer {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  padding-top: 13px;
+  border-top: 1px solid #f0eff2;
+  color: #9999aa;
+  font-size: 9px;
+}
+
+.performance-footer svg {
+  color: #35a879;
+  flex-shrink: 0;
+}
+
+/* Recent conversations */
+
+.recent-section {
+  margin-top: 0;
+}
+
+.conversations-card {
+  padding: 22px;
+}
+
+.conversations-card > .card-heading {
+  padding-bottom: 18px;
+  border-bottom: 1px solid #f0eff2;
+}
+
+.conversations-card .card-heading h3 {
+  font-size: 14px;
+}
+
+.conversations-card .card-heading p {
+  margin-top: 5px;
+}
+
+.conversations-card .view-all {
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-color);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.conversations-card table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.conversations-card thead th {
+  padding-top: 15px;
+  padding-bottom: 13px;
+  color: #9999aa;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.65px;
+  text-transform: uppercase;
+}
+
+.conversations-card tbody td {
+  padding-top: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #f1f0f2;
+}
+
+.conversations-card tbody tr {
+  transition: background 0.18s ease;
+}
+
+.conversations-card tbody tr:hover {
+  background: #faf9ff;
+}
+
+.dashboard-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 2px 5px;
+  color: #a0a0ae;
+  font-size: 10px;
+}
+
+/* Responsive dashboard */
+
+@media (max-width: 1100px) {
+  .dashboard-content {
+    padding: 26px 24px;
+  }
+
+  .overview-grid {
+    grid-template-columns: minmax(0, 1.4fr) minmax(250px, 1fr);
+  }
+
+  .stat-card {
+    padding: 17px;
+  }
+}
+
+@media (max-width: 850px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .overview-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .performance-card {
+    min-height: 350px;
+  }
+}
+
+@media (max-width: 600px) {
+  .dashboard-content {
+    padding: 22px 15px;
+  }
+
+  .welcome-section {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 17px;
+  }
+
+  .welcome-section h1 {
+    font-size: 24px;
+  }
+
+  .stats-grid {
+    gap: 11px;
+  }
+
+  .stat-card {
+    padding: 15px;
+  }
+
+  .stat-value {
+    font-size: 25px;
+  }
+
+  .chart-card,
+  .performance-card,
+  .conversations-card {
+    padding: 17px;
+  }
+
+  .chart {
+    height: 175px;
+  }
+
+  .dashboard-footer {
+    flex-direction: column;
+    gap: 6px;
+  }
+}
