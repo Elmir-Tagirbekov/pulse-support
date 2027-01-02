@@ -13,6 +13,7 @@
   margin: 0 0 8px;
   font-size: 28px;
   font-weight: 700;
+  letter-spacing: -0.5px;
 }
 
 .settings-heading p,
@@ -52,12 +53,16 @@
   font-size: 14px;
   text-align: left;
   cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease;
 }
 
 .settings-nav-item:hover {
   background: rgba(148, 163, 184, 0.1);
   color: var(--text-primary, #f1f5f9);
+  transform: translateX(2px);
 }
 
 .settings-nav-item.active {
@@ -80,6 +85,10 @@
   background: var(--card-bg, #111827);
 }
 
+.settings-panel section {
+  animation: settingsFadeIn 0.25s ease;
+}
+
 .settings-panel h2 {
   margin: 0 0 8px;
   font-size: 21px;
@@ -95,6 +104,16 @@
   border: 1px solid var(--border-color, #273449);
   border-radius: 10px;
   background: rgba(148, 163, 184, 0.04);
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.settings-info-card:hover {
+  border-color: color-mix(in srgb, var(--accent-color, #6366f1) 35%, var(--border-color, #273449));
+  background: rgba(148, 163, 184, 0.07);
+  transform: translateY(-2px);
 }
 
 .settings-info-card h3,
@@ -124,6 +143,11 @@
   padding: 20px;
   border: 1px solid var(--border-color, #273449);
   border-radius: 10px;
+  transition: border-color 0.2s ease;
+}
+
+.settings-option:hover {
+  border-color: color-mix(in srgb, var(--accent-color, #6366f1) 35%, var(--border-color, #273449));
 }
 
 .settings-color-options {
@@ -145,16 +169,38 @@
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.2s ease, border-color 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .settings-color-button:hover {
   transform: scale(1.12);
 }
 
+.settings-color-button:focus-visible,
+.settings-nav-item:focus-visible {
+  outline: 2px solid var(--accent-color, #6366f1);
+  outline-offset: 3px;
+}
+
 .settings-color-button.selected {
   border-color: var(--text-primary, #f1f5f9);
   box-shadow: 0 0 0 2px var(--swatch-color);
+  transform: scale(1.08);
+}
+
+@keyframes settingsFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (max-width: 800px) {
@@ -178,5 +224,16 @@
 
   .settings-panel {
     padding: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-panel section,
+  .settings-nav-item,
+  .settings-info-card,
+  .settings-option,
+  .settings-color-button {
+    animation: none;
+    transition: none;
   }
 }
