@@ -2299,3 +2299,405 @@ body {
     gap: 6px;
   }
 }
+
+/* ==========================================
+   CONVERSATIONS — PAGE REDESIGN
+========================================== */
+
+.dashboard-content.page-conversations {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-height: 100%;
+  padding-bottom: 28px;
+  box-sizing: border-box;
+}
+
+.page-conversations > .welcome-section {
+  margin-bottom: 0;
+  align-items: center;
+}
+
+.page-conversations .welcome-date {
+  margin-bottom: 8px;
+}
+
+.page-conversations .welcome-section h1 {
+  font-size: 28px;
+  letter-spacing: -0.9px;
+}
+
+.page-conversations .welcome-section p {
+  font-size: 13px;
+  margin-top: 7px;
+}
+
+/* Main conversations panel */
+
+.page-conversations .recent-section {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.page-conversations .conversations-card {
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid #eeecdf;
+  border-radius: 15px;
+  background: #fffef9;
+  box-shadow: 0 4px 18px rgba(49, 43, 20, 0.035);
+  transition: box-shadow 0.2s ease;
+}
+
+.page-conversations .conversations-card:hover {
+  box-shadow: 0 7px 24px rgba(49, 43, 20, 0.055);
+}
+
+/* Panel header */
+
+.page-conversations .conversations-card#conversations > .card-heading {
+  padding: 23px 24px;
+  margin: 0;
+  border-bottom: 1px solid #f0efe6;
+  align-items: center;
+}
+
+.page-conversations .conversations-card#conversations > .card-heading h3 {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  color: #292940;
+}
+
+.page-conversations .conversations-card#conversations > .card-heading p {
+  margin-top: 5px;
+  font-size: 11px;
+  color: #999bad;
+}
+
+.page-conversations .view-all {
+  padding: 7px 11px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent-color);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Search field */
+
+.page-conversations #conversations input[type="search"] {
+  min-width: 0;
+  font-family: inherit;
+}
+
+.page-conversations #conversations input[type="search"]::placeholder {
+  color: #a5a5b3;
+}
+
+.page-conversations #conversations input[type="search"]:focus {
+  outline: none;
+}
+
+.page-conversations #conversations .card-heading > div:last-child > div {
+  min-height: 39px;
+  border-color: #e9e7dd !important;
+  border-radius: 9px !important;
+  background: #fffefb !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.page-conversations #conversations .card-heading > div:last-child > div:focus-within {
+  border-color: var(--accent-border) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Table container */
+
+.page-conversations .table-wrapper {
+  margin: 0;
+  padding: 0 13px;
+  overflow-x: auto;
+}
+
+.page-conversations table {
+  min-width: 850px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.page-conversations thead {
+  background: #faf9f3;
+}
+
+.page-conversations th {
+  padding: 14px 12px;
+  color: #9696a5;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.8px;
+  border-bottom: 1px solid #eeecdf;
+}
+
+.page-conversations td {
+  padding: 15px 12px;
+  border-bottom: 1px solid #f1f0e9;
+  vertical-align: middle;
+}
+
+.page-conversations tbody tr {
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.page-conversations tbody tr:hover {
+  background: #faf9f4;
+}
+
+.page-conversations tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Conversation identity */
+
+.page-conversations .customer-cell {
+  gap: 12px;
+}
+
+.page-conversations .customer-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--accent-color);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.page-conversations .customer-cell strong {
+  color: #303047;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-conversations .customer-cell span {
+  color: #a0a0ae;
+  font-size: 10px;
+}
+
+/* Conversation ID */
+
+.page-conversations .subject-cell {
+  gap: 5px;
+}
+
+.page-conversations .subject-cell strong {
+  color: #77758d;
+  font-family: Consolas, monospace;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.page-conversations .subject-cell span {
+  font-size: 9px;
+}
+
+/* Message count */
+
+.page-conversations .status.open {
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent-color);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.page-conversations .status.open .status-dot {
+  background: var(--accent-color);
+}
+
+/* Dates */
+
+.page-conversations .time-cell {
+  color: #858596;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+/* Action buttons */
+
+.page-conversations #conversations tbody button {
+  min-height: 31px;
+  border-radius: 7px !important;
+  font-family: inherit;
+  font-size: 10px !important;
+  font-weight: 650 !important;
+  transition: background 0.18s ease, border-color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.page-conversations #conversations tbody button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.page-conversations #conversations tbody button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Pagination */
+
+.page-conversations #conversations > div:last-child {
+  border-top: 1px solid #f0efe6 !important;
+  padding: 17px 23px !important;
+}
+
+.page-conversations #conversations > div:last-child button {
+  min-height: 35px;
+  border-radius: 8px !important;
+  font-family: inherit;
+  transition: all 0.18s ease;
+}
+
+.page-conversations #conversations > div:last-child button:not(:disabled):hover {
+  border-color: var(--accent-border) !important;
+  background: var(--accent-soft) !important;
+  color: var(--accent-color) !important;
+}
+
+/* Loading and empty states */
+
+.page-conversations #conversations [role="alert"] {
+  border: 1px solid #f3dfe1;
+  border-radius: 9px;
+}
+
+.page-conversations #conversations > div[style*="text-align: center"] {
+  line-height: 1.7;
+}
+
+/* Footer */
+
+.page-conversations > .dashboard-footer {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+/* Tablet */
+
+@media (max-width: 1000px) {
+  .dashboard-content.page-conversations {
+    gap: 18px;
+    padding: 25px 22px;
+  }
+
+  .page-conversations .conversations-card#conversations > .card-heading {
+    padding: 19px;
+  }
+
+  .page-conversations .table-wrapper {
+    padding: 0 8px;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 760px) {
+  .dashboard-content.page-conversations {
+    gap: 16px;
+    padding: 20px 14px;
+  }
+
+  .page-conversations .welcome-section {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .page-conversations .welcome-section h1 {
+    font-size: 24px;
+  }
+
+  .page-conversations .conversations-card#conversations > .card-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 17px;
+  }
+
+  .page-conversations .conversations-card#conversations > .card-heading > div:last-child {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .page-conversations #conversations .card-heading > div:last-child > div {
+    flex: 1;
+    min-width: 0 !important;
+  }
+
+  .page-conversations #conversations > div:last-child {
+    align-items: flex-start !important;
+    flex-direction: column;
+    padding: 15px !important;
+  }
+
+  .page-conversations #conversations > div:last-child > div {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 480px) {
+  .dashboard-content.page-conversations {
+    padding: 17px 10px;
+  }
+
+  .page-conversations .conversations-card {
+    border-radius: 11px;
+  }
+
+  .page-conversations .conversations-card#conversations > .card-heading {
+    padding: 14px;
+  }
+
+  .page-conversations .conversations-card#conversations > .card-heading > div:last-child {
+    gap: 8px !important;
+  }
+
+  .page-conversations .view-all {
+    font-size: 10px;
+    padding: 7px 8px;
+  }
+}
+/* ==========================================
+   ANALYTICS — FIX 90-DAY ACTIVITY CHART
+========================================== */
+
+.page-analytics .chart-main {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.page-analytics .chart-bars {
+  left: 0;
+  right: 0;
+  width: 100%;
+  box-sizing: border-box;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.page-analytics .chart-bar {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+  box-sizing: border-box;
+}
